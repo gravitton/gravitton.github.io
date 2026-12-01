@@ -484,6 +484,11 @@ blockquote ol {
   font: 0.9rem/1.5 var(--sans);
 }
 
+.site-footer .license {
+  margin: 28px 0 0;
+  color: var(--muted);
+}
+
 .site-footer h2 {
   margin: 0 0 14px;
   color: var(--muted);
