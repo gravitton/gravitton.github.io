@@ -112,34 +112,43 @@ pull request that adds one fused line fails the build, and the line it names is 
 the [shared workflow](https://github.com/gravitton/.github/blob/main/.github/workflows/go.yml), so every library
 gets it.
 
-## What it does not cover
+## Inside the math package
+
+Rounding the library's own products is not the whole of it. `Rotate` takes a sine and a cosine, `Length` the root
+of a sum of squares, `Angle` an arctangent, and until v1.23 they came from `math.Sincos`, `math.Hypot` and
+`math.Atan2`. The math package is compiled under the same specification as everything else, and most of it is
+plain Go, so on arm64 its polynomials fuse too:
 
 ```go
-math.Sincos(1e6)               // -0.34999350217129294, 0.93675212753314474
-geom.Vec(1, 0).Rotate(1e6)     // 0.93675212753314474, -0.34999350217129294
+a := 382.8909147898785
+math.Sincos(a)           // -0.37406552961598544, 0.9274022749341907
+geom.Vec(1, 0).Rotate(a) // 0.9274022749341907, -0.37406552961598538
 ```
 
-The library can round its own products. It cannot round inside `math.Sincos`, which is compiled under the same
-specification as everything else. So the package documentation makes the promise with its one exception: the same
-inputs give the same bits on every architecture, except where the math package computes them, and a point placed
-from an angle, by `Rotate` or the vertices of a `RegularPolygon`, can differ in the last bit. A game that needs
-bit-identical rotation across machines rotates by a lookup table or by integer steps, which is what `Turn` on a
-direction does.
+Over a million calls on the M3, `math.Sincos` differs from the rotation in 20 310, `math.Hypot` from `Length` in
+42 920 and `math.Atan2` from `Angle` in 11 950. Each is a last bit, and each is a point placed from an angle that lands
+somewhere else on another machine. So the rule goes one level down: version 1.23 carries its own copies of the
+three, ported from the Go source with every product wrapped, and `hypot` written as amd64 computes it in assembly.
+The scan above checks them like any other line of the library, and the package documentation makes the promise
+without an exception: the same inputs give the same bits on every architecture, angles and lengths included.
 
 ## What it costs
 
-Nothing measurable. On the M3, the plain expression and the rounded one:
+For a product, nothing measurable. For the copies of the math package, a few nanoseconds. On the M3:
 
 | | ns/op |
 |---|---|
-| `a + (b-a)*t`, fused | 1.88 |
-| `geom.Lerp`, rounded | 1.93 |
+| `a + (b-a)*t`, fused | 1.89 |
+| `geom.Lerp`, rounded | 1.88 |
+| a rotation through `math.Sincos` | 5.12 |
+| `Vector.Rotate`, rounded | 9.15 |
 
-The fused version saves one instruction, and one instruction is not what a 2D game is waiting for.
+The fused `Lerp` saves one instruction, and one instruction is not what a 2D game is waiting for. A rotation costs
+about four nanoseconds more, which a game turning a few thousand sprites a frame pays in microseconds.
 
 ## Same inputs, same bits
 
-Same inputs, same bits, on the machines a game ships to, with the one exception stated where a caller looks. It is
+Same inputs, same bits, on the machines a game ships to, angles and lengths included. It is
 the other half of the rule from [closed boundaries](../closed-boundaries/): an answer should not depend on how
 you ask the question, or on where.
 
@@ -149,4 +158,4 @@ different order every time it is ranged, which is why the cells a query returns 
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/04-fused-multiply-add/code), pinned to
-`geometry v1.20.1` and run on an Apple M3 with Go 1.27.4. CI runs it on amd64, where the first count is zero.
+`geometry v1.23.0` and run on an Apple M3 with Go 1.27.4. CI runs it on amd64, where every count is zero.

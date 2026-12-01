@@ -17,9 +17,10 @@ func main() {
 	selfCross()
 	sweep()
 	lerp()
+	trigonometry()
 	fmt.Println("what rounding costs:")
 	lerpCost()
-	trigonometry()
+	rotateCost()
 }
 
 func selfCross() {
@@ -79,23 +80,39 @@ func plainLerp(a, b, t float64) float64 {
 }
 
 func trigonometry() {
-	fmt.Println("what the rule does not cover:")
-	fmt.Printf("  math.Sincos(1e6) = %.17g, %.17g\n", sin(1e6), cos(1e6))
-	turned := geom.Vec(1.0, 0.0).Rotate(1e6)
-	fmt.Printf("  geom.Vec(1, 0).Rotate(1e6) = %.17g, %.17g\n", turned.X, turned.Y)
+	random := rand.New(rand.NewPCG(5, 6))
+	sines, lengths, angles, shown := 0, 0, 0, false
+	for range 1_000_000 {
+		angle := float64(random.Float64()*2000) - 1000
+		sin, cos := math.Sincos(angle)
+		turned := geom.Vec(1.0, 0.0).Rotate(angle)
+		if turned.X != cos || turned.Y != sin {
+			sines++
+			if !shown {
+				fmt.Printf("math.Sincos(%v):\n", angle)
+				fmt.Printf("  math.Sincos:                 %.17g, %.17g\n", sin, cos)
+				fmt.Printf("  geom.Vec(1, 0).Rotate, y, x: %.17g, %.17g\n", turned.Y, turned.X)
+				shown = true
+			}
+		}
+		vector := geom.Vec(float64(random.Float64()*1000), float64(random.Float64()*1000))
+		if math.Hypot(vector.X, vector.Y) != vector.Length() {
+			lengths++
+		}
+		if math.Atan2(vector.Y, vector.X) != vector.Angle() {
+			angles++
+		}
+	}
+	fmt.Println("one million calls, the math package differs from geom:")
+	fmt.Println("  math.Sincos from Rotate:", sines)
+	fmt.Println("  math.Hypot from Length: ", lengths)
+	fmt.Println("  math.Atan2 from Angle:  ", angles)
 }
 
-func sin(x float64) float64 {
-	s, _ := math.Sincos(x)
-	return s
-}
-
-func cos(x float64) float64 {
-	_, c := math.Sincos(x)
-	return c
-}
-
-var sink float64
+var (
+	sink       float64
+	sinkVector geom.Vector[float64]
+)
 
 func lerpCost() {
 	a, b, t := 839.510565690623, 553.9749730153114, 0.8931921076265523
@@ -110,4 +127,26 @@ func lerpCost() {
 		})
 		fmt.Printf("  %-12s %.2f ns\n", l.name, float64(result.T.Nanoseconds())/float64(result.N))
 	}
+}
+
+func rotateCost() {
+	vector, angle := geom.Vec(13.5, 1.9), 0.8931921076265523
+	for _, r := range []struct {
+		name   string
+		rotate func(vector geom.Vector[float64], angle float64) geom.Vector[float64]
+	}{{"math.Sincos", mathRotate}, {"geom.Rotate", geom.Vector[float64].Rotate}} {
+		result := testing.Benchmark(func(bench *testing.B) {
+			for bench.Loop() {
+				sinkVector = r.rotate(vector, angle)
+			}
+		})
+		fmt.Printf("  %-12s %.2f ns\n", r.name, float64(result.T.Nanoseconds())/float64(result.N))
+	}
+}
+
+//go:noinline
+func mathRotate(vector geom.Vector[float64], angle float64) geom.Vector[float64] {
+	sin, cos := math.Sincos(angle)
+
+	return geom.Vec(float64(vector.X*cos)-float64(vector.Y*sin), float64(vector.X*sin)+float64(vector.Y*cos))
 }

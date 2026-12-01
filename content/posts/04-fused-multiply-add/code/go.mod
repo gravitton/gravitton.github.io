@@ -2,4 +2,4 @@ module github.com/gravitton/gravitton.github.io/content/posts/04-fused-multiply-
 
 go 1.27
 
-require github.com/gravitton/geometry v1.20.1
+require github.com/gravitton/geometry v1.23.0
