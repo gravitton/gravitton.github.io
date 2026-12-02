@@ -11,7 +11,7 @@ googleSiteVerification = "TSm63CcX9g8Ok2QczfAMz_VoY_-gYryyCYiX56zNA3s"
 
 [[params.libraries]]
 name = "geometry"
-summary = "Generic, immutable 2D geometry: shapes, paths, collisions and raycasts"
+summary = "Generic, cross-platform deterministic 2D geometry: shapes, paths, collisions and raycasts"
 
 [[params.libraries]]
 name = "hexagon"
@@ -23,19 +23,19 @@ summary = "Generic 2D grids: rectangular, isometric and hexagonal, with sight an
 
 [[params.libraries]]
 name = "spatial"
-summary = "Broad-phase spatial indexes: a spatial hash with box, point, segment and ray queries"
+summary = "Generic broad-phase spatial indexes: spatial hashes, flat or wrapped, with box, point and cast queries and touching pairs"
 
 [[params.libraries]]
 name = "container"
-summary = "Generic containers: a 2D array indexed by points and an immutable sorted set"
+summary = "Generic containers the standard library leaves out"
 
 [[params.libraries]]
 name = "errors"
-summary = "Structured errors with fields, causes and stack traces, and a concurrent-safe multi error"
+summary = "Drop-in superset of the standard errors: fields, causes, stack traces and a concurrent-safe multi-error"
 
 [[params.libraries]]
 name = "assert"
-summary = "Lightweight test assertions"
+summary = "Generic, strict test assertions with readable failures"
 
 [markup.highlight]
 noClasses = false
