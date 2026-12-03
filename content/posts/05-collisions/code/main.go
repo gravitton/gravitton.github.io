@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	geom "github.com/gravitton/geometry"
@@ -22,6 +23,9 @@ var (
 	wall   = geom.Bx(geom.Pt(20.0, 0.0), geom.Pt(22.0, 10.0))
 	bullet = geom.Circ(geom.Pt(0.0, 5.0), 0.5)
 	flight = geom.Vec(50.0, 0.0)
+
+	floor = geom.Bx(geom.Pt(1.0, 6.0), geom.Pt(9.0, 8.0))
+	ball  = geom.Circ(geom.Pt(4.0, 5.0), 1.5)
 )
 
 func tunnel() {
@@ -34,26 +38,24 @@ func tunnel() {
 }
 
 func resting() {
-	floor := geom.Bx(geom.Pt(0.0, 10.0), geom.Pt(30.0, 12.0))
-	ball := geom.Circ(geom.Pt(5.0, 8.0), 2.0)
-	contact, ok := geom.Collide[float64](ball, floor)
+	resting := geom.Circ(geom.Pt(4.0, 4.5), 1.5)
+	contact, ok := resting.CollideBox(floor)
 	fmt.Println("a ball resting on the floor, touching at one point:")
-	fmt.Println("  Intersects:", ball.IntersectsBox(floor))
+	fmt.Println("  Intersects:", resting.IntersectsBox(floor))
 	fmt.Printf("  Collide: %t, normal %v, depth %g\n", ok, contact.Normal, contact.Depth)
 }
 
 func overlap() {
-	floor := geom.Bx(geom.Pt(0.0, 10.0), geom.Pt(30.0, 12.0))
-	ball := geom.Circ(geom.Pt(5.0, 8.5), 2.0)
-	contact, _ := geom.Collide[float64](ball, floor)
+	contact, _ := ball.CollideBox(floor)
 	moved := ball.Translate(contact.Separation())
 	fmt.Println("a ball sunk half a unit into the floor:")
 	fmt.Printf("  Collide: normal %v, depth %g, at %v\n", contact.Normal, contact.Depth, contact.Points.Items[0])
 	fmt.Println("  Separation:", contact.Separation())
 	fmt.Println("  moved out, its center:", moved.Center, "distance to the floor:", geom.Distance[float64](moved, floor))
+	fmt.Println("  the same contact through geom.Collide:", must(geom.Collide[float64](ball, floor)).Equal(contact))
 
-	crate := geom.RectangleFromCenter(geom.Pt(15.0, 9.0), geom.Sz(4.0, 3.0))
-	contact, _ = geom.Collide[float64](crate, floor)
+	crate := geom.RectangleFromCenter(geom.Pt(5.0, 5.0), geom.Sz(3.0, 2.5))
+	contact, _ = crate.CollideBox(floor)
 	fmt.Printf("a crate lying flat on the floor: %d contact points, %v and %v\n", contact.Points.Count, contact.Points.Items[0], contact.Points.Items[1])
 }
 
@@ -78,8 +80,6 @@ var (
 )
 
 func interfaces() {
-	ball := geom.Circ(geom.Pt(5.0, 8.5), 2.0)
-	floor := geom.Bx(geom.Pt(0.0, 10.0), geom.Pt(30.0, 12.0))
 	fmt.Println("allocations of one test, the shapes known and as Shape values:")
 	fmt.Println("  ball.IntersectsBox(floor):          ", testing.AllocsPerRun(100, func() {
 		sinkBool = ball.IntersectsBox(floor)
@@ -90,11 +90,9 @@ func interfaces() {
 }
 
 func cost() {
-	ball := geom.Circ(geom.Pt(5.0, 8.5), 2.0)
-	floor := geom.Bx(geom.Pt(0.0, 10.0), geom.Pt(30.0, 12.0))
 	mirror := geom.Rect(geom.Pt(10.0, 5.0), geom.Sz(2.0, 6.0), 0.35)
 	ray := geom.Ry(geom.Pt(1.0, 7.0), geom.Vec(3.0, -1.0))
-	fmt.Println("what each answer costs:")
+	fmt.Println("what each answer costs, the median of", runs, "runs:")
 	for _, m := range []struct {
 		name string
 		run  func()
@@ -118,12 +116,23 @@ func cost() {
 			sinkHit, sinkBool = geom.Raycast[float64](ray, mirror)
 		}},
 	} {
-		allocs := testing.AllocsPerRun(100, m.run)
+		fmt.Printf("  %-34s %6.1f ns, %g allocations\n", m.name, median(m.run), testing.AllocsPerRun(100, m.run))
+	}
+}
+
+const runs = 5
+
+func median(run func()) float64 {
+	times := make([]float64, runs)
+	for i := range times {
 		result := testing.Benchmark(func(b *testing.B) {
 			for b.Loop() {
-				m.run()
+				run()
 			}
 		})
-		fmt.Printf("  %-34s %6.1f ns, %g allocations\n", m.name, float64(result.T.Nanoseconds())/float64(result.N), allocs)
+		times[i] = float64(result.T.Nanoseconds()) / float64(result.N)
 	}
+	slices.Sort(times)
+
+	return times[runs/2]
 }

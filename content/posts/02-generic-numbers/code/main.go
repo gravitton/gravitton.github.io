@@ -24,10 +24,19 @@ func (v vector) multiply(factor float64) vector {
 	return vector{float64(v.X * factor), float64(v.Y * factor)}
 }
 
+func (v *vector) scale(factor float64) {
+	v.X = float64(v.X * factor)
+	v.Y = float64(v.Y * factor)
+}
+
+func (v *vector) add(w vector) {
+	v.X += w.X
+	v.Y += w.Y
+}
+
 var (
 	sinkFloat  float64
 	sinkVector geom.Vector[float64]
-	sinkInts   geom.Vector[int]
 	sinkPlain  vector
 )
 
@@ -46,6 +55,8 @@ func main() {
 		defer pprof.StopCPUProfile()
 	}
 
+	inlining()
+
 	for _, m := range []struct {
 		name  string
 		bench func(*testing.B)
@@ -53,8 +64,8 @@ func main() {
 		{"cross, plain struct", crossPlain},
 		{"cross, geom.Vector[float64]", crossGeneric},
 		{"multiply, plain struct", multiplyPlain},
+		{"multiply, changed in place", multiplyInPlace},
 		{"multiply, geom.Vector[float64]", multiplyFloat},
-		{"multiply, geom.Vector[int]", multiplyInt},
 	} {
 		result := testing.Benchmark(m.bench)
 		fmt.Printf("%-32s %5.2f ns a vector\n", m.name, float64(result.T.Nanoseconds())/float64(result.N)/count)
@@ -76,15 +87,6 @@ func geomVectors() []geom.Vector[float64] {
 	vectors := make([]geom.Vector[float64], count)
 	for i, v := range plainVectors() {
 		vectors[i] = geom.Vec(v.X, v.Y)
-	}
-
-	return vectors
-}
-
-func intVectors() []geom.Vector[int] {
-	vectors := make([]geom.Vector[int], count)
-	for i := range vectors {
-		vectors[i] = geom.Vec(i%37, -(i % 41))
 	}
 
 	return vectors
@@ -124,6 +126,18 @@ func multiplyPlain(bench *testing.B) {
 	}
 }
 
+func multiplyInPlace(bench *testing.B) {
+	vectors := plainVectors()
+	for range bench.N {
+		sum := vector{}
+		for _, v := range vectors {
+			v.scale(1.5)
+			sum.add(v)
+		}
+		sinkPlain = sum
+	}
+}
+
 func multiplyFloat(bench *testing.B) {
 	vectors := geomVectors()
 	for range bench.N {
@@ -132,16 +146,5 @@ func multiplyFloat(bench *testing.B) {
 			sum = sum.Add(v.Multiply(1.5))
 		}
 		sinkVector = sum
-	}
-}
-
-func multiplyInt(bench *testing.B) {
-	vectors := intVectors()
-	for range bench.N {
-		sum := geom.Vector[int]{}
-		for _, v := range vectors {
-			sum = sum.Add(v.Multiply(1.5))
-		}
-		sinkInts = sum
 	}
 }

@@ -57,6 +57,19 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Figures
+        working-directory: generator
+        env:
+          GOWORK: 'off'
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet ./...
+          staticcheck ./...
+          find ../content/posts -name '*.svg' -delete
+          go run .
+          git add --intent-to-add ../content/posts
+          git diff --exit-code -- ../content/posts
+
       - name: Configure Pages
         uses: actions/configure-pages@v6
 

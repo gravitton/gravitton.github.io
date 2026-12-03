@@ -7,7 +7,8 @@
 {{- with $image -}}
   {{- $url = .RelPermalink -}}
   {{- $extension := path.Ext $source -}}
-  {{- $darkSource := printf "%s-dark%s" (strings.TrimSuffix $extension $source) $extension -}}
+  {{- $stem := strings.TrimSuffix "-light" (strings.TrimSuffix $extension $source) -}}
+  {{- $darkSource := printf "%s-dark%s" $stem $extension -}}
   {{- $dark = or ($.PageInner.Resources.Get $darkSource) (resources.Get $darkSource) -}}
   {{- if and (eq .MediaType.MainType "image") (ne .MediaType.SubType "svg") -}}
     {{- $density := cond (strings.Contains $source "@2x") 2 1 -}}

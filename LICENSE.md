@@ -3,8 +3,7 @@
 Copyright (c) 2026 Tomáš Novotný <tomas.novotny.301@gmail.com>
 
 The writing and the figures of the blog, everything under `content/` but its code, are licensed
-under the
-[Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/):
+under the [Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/):
 you may share and adapt them for any purpose, giving appropriate credit, linking to the license
 and saying what you changed.
 

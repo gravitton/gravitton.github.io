@@ -4,8 +4,10 @@ package main
 
 import (
 	"fmt"
+	"image"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	geom "github.com/gravitton/geometry"
@@ -116,10 +118,23 @@ func integers() {
 	fmt.Println("integer rectangle 0..10:")
 	fmt.Println("  contains (10,10):", rectangle.Contains(geom.Pt(10, 10)))
 	fmt.Println("  contains (11,10):", rectangle.Contains(geom.Pt(11, 10)))
+
+	tiles := geom.RectangleFromMin(geom.Pt(1.6, 2.3), geom.Sz(5.8, 5.6)).Int()
+	pixels := tiles.Rectangle()
+	columns := 0
+	for x := -20; x <= 20; x++ {
+		if tiles.Contains(geom.Pt(x, tiles.Center.Y)) {
+			columns++
+		}
+	}
+	corner := tiles.BottomRight()
+	fmt.Printf("a float rectangle rounded to integers, %v, and its image.Rectangle, %v:\n", tiles, pixels)
+	fmt.Printf("  width %d, lattice columns it contains: %d, pixel columns of the image.Rectangle: %d\n", tiles.Size.Width, columns, pixels.Dx())
+	fmt.Printf("  the corner %v: Contains %t, In the image.Rectangle %t\n", corner, tiles.Contains(corner), image.Pt(corner.X, corner.Y).In(pixels))
 }
 
 func cost() {
-	fmt.Println("what each answer costs:")
+	fmt.Println("what each answer costs, the median of", runs, "runs:")
 	for _, m := range []struct {
 		name  string
 		bench func(*testing.B)
@@ -133,9 +148,23 @@ func cost() {
 		{"Polygon.Contains, outside its extent", polygonOutside},
 		{"Polygon.Contains, inside", polygonInside},
 	} {
-		result := testing.Benchmark(m.bench)
-		fmt.Printf("  %-38s %6.2f ns, %d allocations\n", m.name, float64(result.T.Nanoseconds())/float64(result.N), result.AllocsPerOp())
+		time, allocs := median(m.bench)
+		fmt.Printf("  %-38s %6.2f ns, %d allocations\n", m.name, time, allocs)
 	}
+}
+
+const runs = 5
+
+func median(bench func(*testing.B)) (float64, int64) {
+	times, allocs := make([]float64, runs), int64(0)
+	for i := range times {
+		result := testing.Benchmark(bench)
+		times[i] = float64(result.T.Nanoseconds()) / float64(result.N)
+		allocs = max(allocs, result.AllocsPerOp())
+	}
+	slices.Sort(times)
+
+	return times[runs/2], allocs
 }
 
 func equalDelta(bench *testing.B) {

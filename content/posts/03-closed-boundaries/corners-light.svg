@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="279" viewBox="0 0 960 279" role="img">
+<g transform="translate(141.8 15.9)">
+<line x1="0.0" y1="0.0" x2="0.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="20.0" y1="0.0" x2="20.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="40.0" y1="0.0" x2="40.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="60.0" y1="0.0" x2="60.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="80.0" y1="0.0" x2="80.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="100.0" y1="0.0" x2="100.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="120.0" y1="0.0" x2="120.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="140.0" y1="0.0" x2="140.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="160.0" y1="0.0" x2="160.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="180.0" y1="0.0" x2="180.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="200.0" y1="0.0" x2="200.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="220.0" y1="0.0" x2="220.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="240.0" y1="0.0" x2="240.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="260.0" y1="0.0" x2="260.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="280.0" y1="0.0" x2="280.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="300.0" y1="0.0" x2="300.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="0.0" y1="0.0" x2="300.0" y2="0.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="0.0" y1="20.0" x2="300.0" y2="20.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="40.0" x2="300.0" y2="40.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="60.0" x2="300.0" y2="60.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="80.0" x2="300.0" y2="80.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="100.0" x2="300.0" y2="100.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="0.0" y1="120.0" x2="300.0" y2="120.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="140.0" x2="300.0" y2="140.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="160.0" x2="300.0" y2="160.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="180.0" x2="300.0" y2="180.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="200.0" x2="300.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<polygon points="170.3,6.1 254.9,6.1 254.9,197.8 170.3,197.8" fill="#cfe4f3" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="170.3" cy="6.1" r="4" fill="#fdfbf9" stroke="#1c1713" stroke-width="1.5"/>
+<text x="154.3" y="18.3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" text-anchor="end" stroke="#fdfbf9" stroke-width="4" stroke-linejoin="round" paint-order="stroke" fill="#1c1713">low</text>
+<circle cx="254.9" cy="197.8" r="4" fill="#fdfbf9" stroke="#1c1713" stroke-width="1.5"/>
+<text x="264.9" y="210.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" text-anchor="start" stroke="#fdfbf9" stroke-width="4" stroke-linejoin="round" paint-order="stroke" fill="#1c1713">high</text>
+<polygon points="160.3,-3.9 180.3,-3.9 180.3,16.1 160.3,16.1" fill="none" stroke="#e8883a" stroke-width="1.5" stroke-dasharray="5 4" stroke-linejoin="round"/>
+</g>
+<text x="291.8" y="247.8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#8a8178">geom.RectangleFromMinMax(low, high)</text>
+<text x="291.8" y="262.8" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" fill="#8a8178">a cell is 100 units; the dashed square is the corner beside it</text>
+<g transform="translate(516.0 19.9)">
+<polygon points="0.0,0.0 300.0,0.0 300.0,200.0 0.0,200.0" fill="#d6ebcb" stroke="none" stroke-linejoin="round"/>
+<polygon points="267.4,102.6 300.0,102.6 300.0,200.0 267.4,200.0" fill="#cfe4f3" stroke="none" stroke-linejoin="round"/>
+<line x1="0.0" y1="0.0" x2="0.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="20.0" y1="0.0" x2="20.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="40.0" y1="0.0" x2="40.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="60.0" y1="0.0" x2="60.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="80.0" y1="0.0" x2="80.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="100.0" y1="0.0" x2="100.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="120.0" y1="0.0" x2="120.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="140.0" y1="0.0" x2="140.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="160.0" y1="0.0" x2="160.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="180.0" y1="0.0" x2="180.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="200.0" y1="0.0" x2="200.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="220.0" y1="0.0" x2="220.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="240.0" y1="0.0" x2="240.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="260.0" y1="0.0" x2="260.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="280.0" y1="0.0" x2="280.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="300.0" y1="0.0" x2="300.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="0.0" y1="0.0" x2="300.0" y2="0.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="0.0" y1="20.0" x2="300.0" y2="20.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="40.0" x2="300.0" y2="40.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="60.0" x2="300.0" y2="60.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="80.0" x2="300.0" y2="80.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="100.0" x2="300.0" y2="100.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="0.0" y1="120.0" x2="300.0" y2="120.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="140.0" x2="300.0" y2="140.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="160.0" x2="300.0" y2="160.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="180.0" x2="300.0" y2="180.0" fill="none" stroke="#cfc7be" stroke-width="0.4" stroke-linecap="round"/>
+<line x1="0.0" y1="200.0" x2="300.0" y2="200.0" fill="none" stroke="#cfc7be" stroke-width="1" stroke-linecap="round"/>
+<line x1="267.4" y1="102.6" x2="300.0" y2="102.6" fill="none" stroke="#2f7fb8" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="267.4" y1="102.6" x2="267.4" y2="200.0" fill="none" stroke="#2f7fb8" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="40.0" cy="60.0" r="4" fill="#fdfbf9" stroke="#1c1713" stroke-width="1.5"/>
+<text x="30.0" y="72.2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" text-anchor="end" stroke="#fdfbf9" stroke-width="4" stroke-linejoin="round" paint-order="stroke" fill="#1c1713">low</text>
+<circle cx="267.4" cy="102.6" r="4" fill="#e8883a" stroke="none"/>
+<text x="277.4" y="94.8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" text-anchor="start" stroke="#fdfbf9" stroke-width="4" stroke-linejoin="round" paint-order="stroke" fill="#e8883a">TopLeft()</text>
+</g>
+<text x="688.2" y="247.8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#8a8178">rectangle.TopLeft(), magnified</text>
+<text x="688.2" y="262.8" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" fill="#8a8178">a cell is 1e-14; green, within the tolerance of 1e-6</text>
+</svg>

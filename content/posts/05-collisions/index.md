@@ -1,9 +1,10 @@
 ---
 title: "2D collision detection in Go: contacts, sweeps and raycasts"
 date: 2026-12-01
+lastmod: 2026-12-03
 slug: collisions
 draft: false
-description: "A bullet flying fifty units a frame is on neither side of a two-unit wall at the start of the frame nor at its end. Intersects says it never touched the wall; Sweep says where it did."
+description: "A bullet flying fifty units a frame is clear of a two-unit wall at both ends of the frame. Intersects says it never touched the wall; Sweep says where it did."
 repository: geometry
 keywords: ["Go", "2D collision detection", "continuous collision", "swept collision", "tunneling", "raycast", "contact normal", "penetration depth", "Minkowski difference", "geometry"]
 ---
@@ -30,7 +31,7 @@ hit, ok := geom.Sweep[float64](bullet, flight, wall)
 bullet.Translate(flight.Multiply(hit.Fraction)) // the bullet stops at (19.5,5)
 ```
 
-![A bullet drawn at the start and at the end of its flight on either side of a two-unit wall, clear of it in both, and the bullet swept into the wall and stopped against it, with the normal of the hit](tunnelling.svg "The bullet, the wall and the flight above: `IntersectsBox` is false at both ends, and `Sweep` stops the bullet at fraction 0.39.")
+![A bullet drawn at the start and at the end of its flight on either side of a two-unit wall, clear of it in both, and the bullet swept into the wall and stopped against it, with the normal of the hit](tunnelling-light.svg "The bullet, the wall and the flight above: `IntersectsBox` is false at both ends, and `Sweep` stops the bullet at fraction 0.39.")
 {.plain}
 
 [`gravitton/geometry`](https://github.com/gravitton/geometry) answers three kinds of question between any two
@@ -39,28 +40,30 @@ earlier post mean for a body at rest, and what the answers cost.
 
 ## Test, correct, predict
 
-Every shape has `Intersects<Kind>`, `Contains<Kind>` and `Intersection<Kind>` for every other kind, and three
-package functions take any two shapes:
+Every shape but the ellipse tests the others by name, with `Intersects<Kind>` and `Collide<Kind>`, and
+`Contains<Kind>` where it has an inside, and a ray has a `Hit<Kind>` for each of them. Package functions take any
+two shapes, an ellipse among them:
 
 | Question | Call | Answer |
 |---|---|---|
 | Do they overlap? | `a.IntersectsBox(b)`, `geom.Intersects(a, b)` | `bool` |
-| How deep, and which way out? | `geom.Collide(a, b)` | a `Contact`: the normal, the depth and the points they meet at |
+| How deep, and which way out? | `a.CollideBox(b)`, `geom.Collide(a, b)` | a `Contact`: the normal, the depth and the points they meet at |
 | Where along a motion do they first touch? | `geom.Sweep(a, motion, b)`, `ray.HitRectangle(b)`, `geom.Raycast(ray, b)` | a `Hit`: the point, the normal there and the fraction of the motion |
 
 The first is a test, the second a correction, the third a prediction. A physics step uses all three: predict with a
-sweep, correct what still overlaps with a contact, and test the rest.
+sweep, correct what still overlaps with a contact, and test the rest. `Sweep` is the one with no method per kind,
+for the reason its own section gives.
 
 ## A body at rest
 
 A ball sits on a floor, its bottom exactly on the floor's top:
 
 ```go
-floor := geom.Bx(geom.Pt(0.0, 10.0), geom.Pt(30.0, 12.0))
-ball := geom.Circ(geom.Pt(5.0, 8.0), 2.0)
+floor := geom.Bx(geom.Pt(1.0, 6.0), geom.Pt(9.0, 8.0))
+ball := geom.Circ(geom.Pt(4.0, 4.5), 1.5)
 
-ball.IntersectsBox(floor)          // true
-geom.Collide[float64](ball, floor) // true, normal ⟨0,-1⟩, depth 0
+ball.IntersectsBox(floor) // true
+ball.CollideBox(floor)    // true, normal ⟨0,-1⟩, depth 0
 ```
 
 A touch is a contact. The depth is zero, the contact normal points out of the floor, and the ball has somewhere to
@@ -72,19 +75,22 @@ the library can name.
 Sink the ball half a unit, and the contact says how to undo it:
 
 ```go
-ball = geom.Circ(geom.Pt(5.0, 8.5), 2.0)
-contact, _ := geom.Collide[float64](ball, floor)
-contact.Normal, contact.Depth             // ⟨0,-1⟩, 0.5
-contact.Separation()                      // ⟨0,-0.5⟩, the shortest move out
+ball = geom.Circ(geom.Pt(4.0, 5.0), 1.5)
+contact, _ := ball.CollideBox(floor)
+contact.Normal, contact.Depth, contact.Points              // ⟨0,-1⟩, 0.5, at (4,6)
+contact.Separation()                                       // ⟨0,-0.5⟩, the shortest move out
 geom.Distance(ball.Translate(contact.Separation()), floor) // 0
+
+crate := geom.RectangleFromCenter(geom.Pt(5.0, 5.0), geom.Sz(3.0, 2.5))
+crate.CollideBox(floor) // two points, (3.5,6) and (6.5,6)
 ```
 
-![A ball and a crate overlapping a floor, each with its contact normal and contact points and the position it is moved to, and the nearest points of two other shapes with the distance between them](collisions.svg "`Collide` and `Nearest` as the geometry README draws them, not the numbers above: a ball of radius 1.5 sunk half a unit into a floor, a crate lying flat on it with two contact points, and the nearest points of a pentagon and a capsule.")
+![A ball and a crate overlapping a floor, each with its contact normal and contact points and the position it is moved to, and the nearest points of two other shapes with the distance between them](collisions-light.svg "The sunk ball and the crate above, each with its contact points, its normal and the outline it is moved out to; the third panel is `Nearest`, the closest points of two shapes that do not touch.")
 {.plain}
 
 `Separation` is the normal times the depth, and after the move the distance to the floor is zero: the same closed
 boundary that made the resting ball a contact makes the moved ball touch and no more. A crate lying flat gives two
-points instead of one, `(13,10)` and `(17,10)`, the ends of the edge the sides share, which is what a solver needs
+points instead of one, `(3.5,6)` and `(6.5,6)`, the ends of the edge the sides share, which is what a solver needs
 to keep a box from rotating through a floor.
 
 ## A ray and a bounce
@@ -100,7 +106,7 @@ hit, ok := ray.HitRectangle(mirror) // at (9.2,4.27), normal ⟨-0.94,-0.34⟩, 
 ray.Vector.Reflect(hit.Normal)      // ⟨-1.65,-2.7⟩, the bounce
 ```
 
-![A ray hitting a turned wall, with the normal and the bounce, and a ball swept into a block and stopped at a fraction of its motion](casts.svg "`HitRectangle` on the mirror and ray above, and beside it `Sweep` of a different pair, as the geometry README draws them: a ball of radius 1 swept into a block, stopping at fraction 0.45.")
+![A ray hitting a turned wall, with the normal and the bounce, and a ball swept into a block and stopped at a fraction of its motion](casts-light.svg "`HitRectangle` on the mirror and ray above, with the normal and the bounce, and beside it `Sweep` of a ball of radius 1 into a block, stopped at fraction 0.45.")
 {.plain}
 
 The fraction is in units of the ray's vector, so `ray.PointAt(hit.Fraction)` is the hit, and the normal is the
@@ -132,12 +138,12 @@ functions take the `Shape` interface, so a shape passed to one escapes to the he
 
 | | ns | allocations |
 |---|---|---|
-| `ball.IntersectsBox(floor)` | 6.7 | 0 |
-| `ball.CollideBox(floor)` | 117 | 0 |
-| `geom.Collide(ball, floor)` | 174 | 2 |
-| `geom.Sweep(bullet, flight, wall)` | 546 | 2 |
-| `ray.HitRectangle(mirror)` | 396 | 0 |
-| `geom.Raycast(ray, mirror)` | 411 | 1 |
+| `ball.IntersectsBox(floor)` | 6.6 | 0 |
+| `ball.CollideBox(floor)` | 113 | 0 |
+| `geom.Collide(ball, floor)` | 152 | 2 |
+| `geom.Sweep(bullet, flight, wall)` | 520 | 2 |
+| `ray.HitRectangle(mirror)` | 371 | 0 |
+| `geom.Raycast(ray, mirror)` | 398 | 1 |
 
 The same test through the interface, `geom.Intersects[float64](ball, floor)`, allocates twice where the named
 method allocates nothing. The documentation of every function says so, and the advice follows from it: a loop that
@@ -156,4 +162,4 @@ the engine built on these libraries, and to its own series.
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/05-collisions/code), pinned to
-`geometry v1.23.0`, run on an Apple M3 with Go 1.27.4.
+`geometry v1.24.0`, run on an Apple M3 with Go 1.27.4; each timing is the median of five runs.

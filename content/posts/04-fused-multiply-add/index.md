@@ -1,6 +1,7 @@
 ---
 title: "Fused multiply-add in Go: the same float bits on amd64 and arm64"
 date: 2026-11-24
+lastmod: 2026-12-03
 slug: fused-multiply-add
 draft: false
 description: "Cross a vector with itself. On an Apple Silicon Mac, Go says the answer is not zero for 999 of every 1 000 vectors."
@@ -38,10 +39,13 @@ the sum. On arm64 the Go compiler emits one for this pattern. In `x*y - y*x` one
 instruction exact and the other is rounded first, so the two products are no longer the same number, and their
 difference is the rounding error of one of them.
 
+![A number line magnified around the product of 13.5 and 1.9: the exact product lies a little right of the nearest float64. Rounded twice, both products land on that float and their difference is zero; fused, one stays exact and the difference is the gap between them](rounding-light.svg "The product of the opening, magnified until the gap between the exact `x·y` and the nearest `float64` is visible. Two roundings subtract a number from itself; one rounding subtracts it from its own exact value.")
+{.plain}
+
 amd64 fuses too, when the binary is built with `GOAMD64=v3`. Compiled for it, the line `a + (b-a)*t` becomes a
 single `VFMADD231SD`. The default, `v1`, has no such instruction, so most servers and CI runners never see it.
 
-The same sentence of the specification gives the fix:
+The next sentence of the specification gives the fix:
 
 > An explicit floating-point type conversion rounds to the precision of the target type, preventing fusion that
 > would discard that rounding.
@@ -158,4 +162,4 @@ different order every time it is ranged, which is why the cells a query returns 
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/04-fused-multiply-add/code), pinned to
-`geometry v1.23.0` and run on an Apple M3 with Go 1.27.4. CI runs it on amd64, where every count is zero.
+`geometry v1.24.0` and run on an Apple M3 with Go 1.27.4. CI runs it on amd64, where every count is zero.

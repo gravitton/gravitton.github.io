@@ -1,9 +1,10 @@
 ---
 title: "What generics over number types cost in Go"
 date: 2026-11-10
+lastmod: 2026-12-03
 slug: generic-numbers
 draft: false
-description: "A one-line generic method costs four times its hand-written twin, because the inliner prices a branch the compiler deletes later. Profile-guided optimization takes all of it back."
+description: "A one-line generic method costs four times its hand-written twin, because the inliner prices a dead branch. Profile-guided optimization takes it all back."
 repository: geometry
 keywords: ["Go generics", "performance", "inlining", "profile-guided optimization", "PGO", "GC shape", "geometry"]
 ---
@@ -33,7 +34,7 @@ an integer `T` and not for a float one. Every such method ends in `Cast`:
 
 ```go
 func Cast[T Number](value float64) T {
-	if isInt[T]() {
+	if IsInteger[T]() {
 		if !IsFinite(value) {
 			panic(ErrNonFinite)
 		}
@@ -44,13 +45,14 @@ func Cast[T Number](value float64) T {
 	return T(value)
 }
 
-func isInt[T Number]() bool {
+func IsInteger[T Number]() bool {
 	return T(1)/T(2) == 0
 }
 ```
 
-`isInt` needs no reflection and no `unsafe`: one half is zero in integer division and a half in floating point. For
-each instantiation it is a constant, and the compiler deletes the branch it can never take. The `float64` body of
+`IsInteger` needs no reflection and no `unsafe`: one half is zero in integer division and a half in floating
+point. For each instantiation it is a constant, and the compiler deletes the branch it can never take. Since v1.24
+it is exported, so a caller's own generic code can branch on the number type at the same price: none. The `float64` body of
 `Vector.Multiply` compiled for arm64 contains no rounding instruction at all; the `int` body contains two
 `FRINTA`, one per coordinate. At run time, the integer branch costs a float vector nothing.
 
@@ -96,8 +98,12 @@ The inliner sees that too. On amd64, `Cast` costs 109 instead of 38, over the bu
 cannot inline Cast[go.shape.float64]: function too complex: cost 109 exceeds budget 80
 ```
 
+![Bars of the inlining cost of Cast, the Multiply wrapper and the Cross and Multiply bodies for float64 against the budget of 80, on arm64 and on amd64: two of four are over it on arm64, three of four on amd64](inlining-light.svg "What the inliner charges the `float64` instantiations on each architecture, read from the compiler's own messages. Only what stays left of the budget is inlined.")
+{.plain}
+
 Note the type: `float64`. The instantiation whose body is a plain conversion is not inlined on amd64, because its
-cost includes a rounding function it never calls. A float method on amd64 pays a call for `Cast` inside the call
+cost includes a rounding function it never calls. The bodies that call it climb with it, `Cross` to 116 and
+`Multiply` to 158. A float method on amd64 pays a call for `Cast` inside the call
 for the method.
 
 ## What profile-guided optimization takes back
@@ -118,15 +124,28 @@ With the profile, the compiler inlines the generic `Multiply` and `Cross` into t
 | `Cross` | 0.74 ns | 0.88 ns | 0.73 ns |
 | `Multiply` | 0.73 ns | 3.2 ns | 0.74 ns |
 
-The generic version is now as fast as the hand-written one. The package documentation says this in two sentences,
-under Performance: methods that store two coordinates through `Cast` exceed the inlining budget, and a
-profile-guided build inlines them where the profile marks them hot.
+The generic version is now as fast as the hand-written one. The package documentation says this under Performance:
+`Cast` exceeds the inlining budget on amd64, on every architecture so do the methods that store two coordinates
+through it and some that store one, and a profile-guided build inlines them where the profile marks them hot.
+
+## What immutability costs
+
+The library has a second rule that sounds expensive: every value is immutable, and a method returns a new vector
+where it could have changed its receiver. The plain struct above is written that way too, so the same loop was
+measured once more with a twin that changes in place, through a pointer receiver:
+
+| Per vector | Returns a new value | Changes its receiver |
+|---|---|---|
+| `Multiply`, plain struct | 0.73 ns | 0.76 ns |
+
+Nothing. A vector is two floats, passed and returned in registers, and once the method is inlined there is no
+copy left to pay for. The rule costs what the inliner costs and no more, which is the same answer as above.
 
 ## Why the code stays generic
 
-There are three ways to answer it.
+A library can answer that cost in three ways.
 
-- **Write the hot methods per type.** `Point[float64].Multiply` by hand, generic for the rest. It doubles the code
+- **Write the hot methods per type.** `Vector[float64].Multiply` by hand, generic for the rest. It doubles the code
   that has to agree, in a library whose whole point is that methods agree, and Go has no specialization to make it
   automatic.
 - **Make `Cast` cheaper to price.** The panic and the finiteness check are the guard against a NaN becoming an
@@ -148,6 +167,6 @@ still count as inside, which is {{< post "closed-boundaries" "the next post" >}}
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/02-generic-numbers/code), pinned to
-`geometry v1.18.0`, measured on an Apple M3 with Go 1.27.3; its `default.pgo` is the profile it records. The amd64
-inlining costs are the compiler's own, from `GOARCH=amd64 go build -gcflags=-m=2`; the timings were not repeated on
-amd64.
+`geometry v1.24.0`, measured on an Apple M3 with Go 1.27.4; its `default.pgo` is the profile it records. The inlining
+costs are the compiler's own, from `go build -gcflags=-m=2` for each architecture, which the code runs and checks;
+the timings were not repeated on amd64.

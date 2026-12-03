@@ -31,6 +31,34 @@ and `keywords`, which go into the page's metadata. A post stays out of the publi
 says `draft: true` or its date is still to come; `hugo server` shows it anyway, through
 `config/development/hugo.toml`, marked as a draft.
 
+Every post carries `lastmod` in its front matter: its own date until it is changed after it went out, then the
+day of the change, which the page shows beside the date as "updated" and the metadata carries as the modified
+time.
+
+### Figures
+
+A figure lives where its reader is and is written by the generator of that repository, never by hand.
+
+- **A figure of a package** is in that package's README, beside the snippet whose values it draws. A package gets
+  no figure that only a post needs.
+- **A figure of a post** shows the post's own example: its shapes, its map, its numbers. It is drawn by
+  `generator`, the generator the packages share, from the answers of the libraries or from the arithmetic and the
+  compiler costs the post's code checks. Every number it draws must be quoted in its post, or the generator stops
+  and names it.
+- **A copy of a package's figure** is the exception, for a post whose snippet is the README's own, so the picture
+  still draws the code above it. It is listed in `generator/copies.go` and copied from the module at the tag the
+  generator's `go.mod` requires, never from a checkout.
+
+A figure of a post draws at the sizes of the package it shows, so a post's own figure and a copy beside it read at
+one scale: geometry's 20 px a unit, the small, medium and large cells of hexagon and of grid, and spatial's 2.25 px
+a unit. A figure that cannot fit is cut down to fit, a window of its map or one panel instead of two, never drawn
+at a smaller cell.
+
+`go run .` in `generator` writes every figure of both kinds as `<figure>-light.svg` and `<figure>-dark.svg` into
+the folder of its post, and a post names the light one. CI deletes every figure, runs the generator on the tags
+alone and fails on any difference, so a stale, a missing and a leftover figure all fail, and so does a figure whose
+post was renamed.
+
 ### Links between posts
 
 A post links back to an earlier one with a relative link, `[the previous post](../<slug>/)`. A mention of a later

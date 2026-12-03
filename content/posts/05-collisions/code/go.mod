@@ -2,4 +2,4 @@ module github.com/gravitton/gravitton.github.io/content/posts/05-collisions/code
 
 go 1.27
 
-require github.com/gravitton/geometry v1.23.0
+require github.com/gravitton/geometry v1.24.0

@@ -16,6 +16,7 @@ func main() {
 	fmt.Printf("%s/%s, %s\n", runtime.GOOS, runtime.GOARCH, runtime.Version())
 	selfCross()
 	sweep()
+	statements()
 	lerp()
 	trigonometry()
 	fmt.Println("what rounding costs:")
@@ -52,6 +53,18 @@ func sweep() {
 	}
 	fmt.Println("one million vectors crossed with themselves:")
 	fmt.Println("  x*y - y*x is not zero:", nonzero)
+}
+
+func statements() {
+	random := rand.New(rand.NewPCG(5, 6))
+	differs := 0
+	for range 1_000_000 {
+		a, b, t := random.Float64()*1000, random.Float64()*1000, random.Float64()
+		if geom.Lerp(a, b, t) != a+float64((b-a)*t) {
+			differs++
+		}
+	}
+	fmt.Println("one million calls with inputs left unrounded, a + float64((b-a)*t) differs from geom.Lerp:", differs)
 }
 
 func lerp() {

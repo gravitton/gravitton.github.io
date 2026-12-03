@@ -1,6 +1,7 @@
 ---
 title: "Closed boundaries within a tolerance in a Go geometry library"
 date: 2026-11-17
+lastmod: 2026-12-03
 slug: closed-boundaries
 draft: false
 description: "Build a float rectangle from two corners and ask whether it contains them. With exact comparison, 63% of the time it does not."
@@ -49,7 +50,7 @@ type Rectangle[T Number] struct {
 turns them back into `center - size/2`, through the rotation. Each step rounds. The corner above comes back one ulp
 to the right and a little lower: `1.1e-13` and `2.1e-14`, nothing a player could ever see, and enough to fail `<=`.
 
-![Both corners of the rectangle magnified a hundred trillion times, a cell 1e-14 wide: the top-left corner it returns lies right of and below low, which an exact test puts outside; the bottom-right corner lies below high, which stays inside; Contains is true for both](corners.svg "The two corners of the rectangle above, magnified a hundred trillion times: a cell is `1e-14`. The tolerance, `1e-6`, reaches a hundred million cells past the picture.")
+![The rectangle built from low and high, drawn whole, with a dashed square around low; then that corner magnified until a cell is 1e-14: the edge TopLeft returns starts a little right of and below low, so low lies outside the exact rectangle, but the whole picture is within the tolerance of the edge](corners-light.svg "The rectangle above, whole and then at its top-left corner magnified a hundred trillion times. The exact edge misses `low` by `1.1e-13`; the tolerance, `1e-6`, covers the whole picture and reaches a hundred million cells past it, so `Contains(low)` is true.")
 {.plain}
 
 Why not store the corners and have no problem? Because a rectangle that turns has no "min" and "max" that stay
@@ -87,6 +88,9 @@ The tolerance depends only on the coordinate type, the type parameter of the
 | `float32` | `1e-4` | two to four ulps of `float32` |
 | `float64` | `1e-6` | two to four ulps of `float64` |
 
+`geom.EpsilonAt[T](magnitude)` returns the tolerance a comparison at that magnitude uses, so a caller's own test
+of a boundary can ask it the same way.
+
 ```go
 rectangle := geom.RectangleFromMinMax(geom.Pt(0.0, 0.0), geom.Pt(10.0, 10.0))
 
@@ -109,6 +113,24 @@ return r.DistanceSquaredTo(point) == 0
 and `DistanceSquaredTo` is the one place the tolerance is applied. Every shape works the same way, so there is one
 comparison per boundary and nothing for two methods to disagree about.
 
+## Integers are closed too
+
+For an integer `T` the tolerance is zero and every comparison is exact, but the boundary is still closed, and
+that is where a `geom.Rectangle[int]` parts from the standard library's `image.Rectangle`:
+
+```go
+tiles := geom.RectangleFromMin(geom.Pt(1.6, 2.3), geom.Sz(5.8, 5.6)).Int() // Rect((5,5);6x6)
+pixels := tiles.Rectangle()                                                // (2,2)-(8,8)
+
+tiles.Contains(geom.Pt(8, 8)) // true
+image.Pt(8, 8).In(pixels)     // false
+```
+
+The two have the same corners and disagree about the last one. A closed rectangle of width 6 contains seven
+columns of lattice points, both edges among them; the half-open one covers six columns of pixels. Neither is
+wrong: one counts the points a unit can stand on, the other the pixels a sprite fills, and the conversion between
+them is explicit so the off-by-one is a choice at one call and not a surprise at every loop.
+
 ## Touching shapes collide
 
 ```go
@@ -118,7 +140,7 @@ right := geom.RectangleFromMinMax(geom.Pt(10.0, 0.0), geom.Pt(20.0, 10.0))
 left.IntersectsRectangle(right) // true
 ```
 
-Anyone coming from tile maths, where neighbouring tiles share no pixel, will read this as a bug. It is the point of
+Anyone coming from tile math, where neighboring tiles share no pixel, will read this as a bug. It is the point of
 a closed boundary: a crate standing on a floor touches it. A caller who wants strict overlap asks for the common
 part and looks at its area. `left.ClipRectangle(right)` gives a rectangle `0×10` with an area of zero, and zero
 area is the half-open answer, stated explicitly where it is wanted. What a touch gives a body resting on a floor,
@@ -137,12 +159,12 @@ This one was a real bug, fixed in v1.14. A point with a NaN coordinate was insid
 polygon, because "inside" was written as "not outside", and every comparison with NaN is false. So "not outside"
 was true for a point that is nowhere. It is the kind of bug that never shows in a test, because nobody writes a
 test with NaN in it, and always shows in a game, because a division by a zero-length vector is one frame away.
-Since v1.14 a point with a NaN coordinate is inside no shape, and every loop in the library ends on one.
+Since v1.14 a point with a NaN coordinate is inside no shape.
 
 ## What it costs
 
 A tolerant comparison is a subtraction and a comparison. Measured on an Apple M3 with Go 1.27.4 and
-`geometry v1.18.0`, with no allocations anywhere:
+`geometry v1.24.0`, each the median of five runs, with no allocations anywhere:
 
 | Benchmark | ns/op |
 |---|---|
@@ -151,8 +173,8 @@ A tolerant comparison is a subtraction and a comparison. Measured on an Apple M3
 | `EqualRelative`, tolerance scaled with the magnitude | about 2 |
 | `Rectangle.IntersectsRectangle` | 7.2 |
 | `Segment.IntersectsRectangle`, apart | 8.3 |
-| `Segment.IntersectsRectangle`, through | 46.2 |
-| `Polygon.Contains`, outside its extent | 28.3 |
+| `Segment.IntersectsRectangle`, through | about 40 |
+| `Polygon.Contains`, outside its extent | about 29 |
 | `Polygon.Contains`, inside, 64 edges | about 470 |
 
 Looking the tolerance up from the type costs almost nothing on top of the comparison, which is why `Equal` is the
@@ -193,4 +215,4 @@ ask, which is {{< post "fused-multiply-add" "the next post: the same bits on amd
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/03-closed-boundaries/code), pinned to
-`geometry v1.18.0`; the timings were not repeated on amd64.
+`geometry v1.24.0`; the timings were not repeated on amd64.
