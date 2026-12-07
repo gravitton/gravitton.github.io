@@ -21,6 +21,7 @@ var copies = []copied{
 	{posts + "05-collisions/tunnelling", "geometry", "tunnelling"},
 	{posts + "05-collisions/collisions", "geometry", "collisions"},
 	{posts + "05-collisions/casts", "geometry", "casts"},
+	{posts + "06-spatial-hash/queries", "spatial", "queries"},
 }
 
 func init() {

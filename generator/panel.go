@@ -7,7 +7,10 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-const unit = 20.0
+const (
+	unit      = 20.0
+	yardScale = 2.25
+)
 
 type panel struct {
 	canvas
@@ -52,6 +55,10 @@ func (p *panel) area(points []point, s style) {
 
 func (p *panel) line(a, b point, s style) {
 	p.canvas.line(p.scaled(a), p.scaled(b), s)
+}
+
+func (p *panel) pointer(from, to point, color string) {
+	p.arrow(p.scaled(from), p.scaled(to), style{stroke: color, width: 1.5})
 }
 
 func (p *panel) text(at point, anchor, text, color string) {

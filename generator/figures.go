@@ -3,11 +3,14 @@ package main
 import (
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	geom "github.com/gravitton/geometry"
+	"github.com/gravitton/spatial"
 )
 
 const posts = "content/posts/"
@@ -16,6 +19,9 @@ var figures = []figure{
 	{posts + "02-generic-numbers/inlining", inlining},
 	{posts + "03-closed-boundaries/corners", corners},
 	{posts + "04-fused-multiply-add/rounding", rounding},
+	{posts + "06-spatial-hash/once", once},
+	{posts + "06-spatial-hash/sight", sight},
+	{posts + "06-spatial-hash/wrapped", wrapped},
 }
 
 func inlining(t theme) []*panel {
@@ -154,6 +160,155 @@ func rounding(t theme) []*panel {
 	return []*panel{twice, fused}
 }
 
+func once(t theme) []*panel {
+	const key = 8
+	query := geom.BoxFromMin(geom.Pt(84.0, 40.0), geom.Sz(40.0, 34.0))
+	if keys := yardIndex().QueryBox(query); len(keys) != 1 || keys[0] != key {
+		panic(fmt.Sprintf("diagrams: QueryBox(%s) returned %v, not key %d once", query, keys, key))
+	}
+
+	stored := yard[key]
+	view := geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(192.0, 96.0))
+	p := newPanel(t, "QueryBox(query)")
+	p.cell = yardScale
+
+	var shared []geom.Box[float64]
+	for _, cell := range lattice(view, yardCell) {
+		fill := t.cell
+		if cell.IntersectsBox(stored) && cell.IntersectsBox(query) {
+			fill = t.shade
+			overlap, _ := cell.ClipBox(stored)
+			overlap, _ = overlap.ClipBox(query)
+			shared = append(shared, overlap)
+		}
+		p.box(cell, style{fill: fill, stroke: t.edge, width: 1})
+	}
+	if len(shared) != 4 {
+		panic(fmt.Sprintf("diagrams: the key shares %d cells with the query, not four", len(shared)))
+	}
+	for k, other := range yard {
+		if k != key {
+			p.box(other, style{stroke: t.muted, width: 1.5})
+		}
+	}
+	p.box(stored, style{fill: t.accentSoft, stroke: t.accent, width: 2})
+	p.box(shared[0], style{fill: t.accent})
+	p.box(query, style{stroke: t.cool, width: 2.5, dashed: true})
+	p.note = "the key is in four of the cells the query covers, and is reported in the first"
+
+	return []*panel{p}
+}
+
+func sight(t theme) []*panel {
+	const (
+		world = 2000.0
+		cell  = 32.0
+	)
+	random := rand.New(rand.NewPCG(42, 43))
+	entities := make([]geom.Box[float64], 1000)
+	index := spatial.NewHash[int](cell)
+	for i := range entities {
+		size := geom.Sz(8+random.Float64()*24, 8+random.Float64()*24)
+		min := geom.Pt(random.Float64()*(world-size.Width), random.Float64()*(world-size.Height))
+		entities[i] = geom.BoxFromMin(min, size)
+		index.Set(i, entities[i])
+	}
+	segment := geom.Seg(geom.Pt(10.0, 10.0), geom.Pt(1990.0, 1990.0))
+	order := slices.Collect(index.QuerySegment(segment))
+	for _, key := range order {
+		if !segment.IntersectsBox(entities[key]) {
+			panic(fmt.Sprintf("diagrams: QuerySegment yielded %d, whose box the segment misses", key))
+		}
+	}
+
+	view := geom.Box[float64]{}
+	shown := -1
+	for at := 0.0; at+192 <= world; at += cell {
+		window := geom.BoxFromMin(geom.Pt(at-cell, at), geom.Sz(256.0, 192.0))
+		count := 0
+		for _, key := range order {
+			if entities[key].IntersectsBox(window) {
+				count++
+			}
+		}
+		if count > shown {
+			view, shown = window, count
+		}
+	}
+	p := newPanel(t, "index.QuerySegment(sight)")
+	p.cell = yardScale
+	p.clip(geom.Bx(p.scaled(view.Min), p.scaled(view.Max)))
+	for _, c := range lattice(view, cell) {
+		fill := t.cell
+		if segment.IntersectsBox(c) {
+			fill = t.shade
+		}
+		p.box(c, style{fill: fill, stroke: t.edge, width: 1})
+	}
+	for _, box := range entities {
+		if box.IntersectsBox(view) {
+			p.box(box, style{stroke: t.muted, width: 1.5})
+		}
+	}
+	p.line(segment.Start, segment.End, style{stroke: t.cool, width: 2})
+	for n, key := range order {
+		if !entities[key].IntersectsBox(view) {
+			continue
+		}
+		p.box(entities[key], style{fill: t.accentSoft, stroke: t.accent, width: 2})
+		p.canvas.text(p.scaled(entities[key].Center()), font{size: 11}, span{fmt.Sprint(n + 1), t.ink})
+	}
+	p.note = fmt.Sprintf("a stretch of the line: %d of the %d keys, numbered in the order they are yielded", shown, len(order))
+	quoted("06-spatial-hash", fmt.Sprintf("%d keys", len(order)))
+
+	return []*panel{p}
+}
+
+func wrapped(t theme) []*panel {
+	const (
+		ship = 1
+		rock = 2
+		cell = 64.0
+	)
+	world := geom.BoxFromSize(geom.Sz(1600.0, 900.0))
+	shipBox := geom.BoxFromMin(geom.Pt(1590.0, 400.0), geom.Sz(20.0, 20.0))
+	rockBox := geom.BoxFromMin(geom.Pt(4.0, 410.0), geom.Sz(30.0, 30.0))
+	index := spatial.NewWrappedHash[int](cell, world)
+	index.Set(ship, shipBox)
+	index.Set(rock, rockBox)
+	shot := geom.Ry(geom.Pt(1600.0, 415.0), geom.Vec(1.0, 0.0))
+	if pairs := index.Pairs(); len(pairs) != 1 {
+		panic(fmt.Sprintf("diagrams: WrappedHash.Pairs returned %v, not the ship and the rock", pairs))
+	}
+	if hit := slices.Sorted(index.QueryRay(shot)); !slices.Equal(hit, []int{ship, rock}) {
+		panic(fmt.Sprintf("diagrams: WrappedHash.QueryRay returned %v, not the ship and the rock", hit))
+	}
+
+	seam := world.Max.X
+	across := func(box geom.Box[float64]) geom.Box[float64] {
+		return box.Translate(geom.Vec(seam, 0.0))
+	}
+	view := geom.Bx(geom.Pt(seam-128, 352.0), geom.Pt(seam+128, 480.0))
+	p := newPanel(t, "index.Pairs(), index.QueryRay(shot)")
+	p.cell = yardScale
+	p.clip(geom.Bx(p.scaled(view.Min), p.scaled(view.Max)))
+	for _, c := range lattice(view, cell) {
+		p.box(c, style{fill: t.cell, stroke: t.edge, width: 1})
+	}
+	p.line(geom.Pt(seam, view.Min.Y), geom.Pt(seam, view.Max.Y), style{stroke: t.muted, width: 1.5, dashed: true})
+	p.text(geom.Pt(seam-6, view.Min.Y+10), "end", "the right edge", t.muted)
+	p.text(geom.Pt(seam+6, view.Min.Y+10), "start", "the left edge", t.muted)
+	p.box(shipBox, style{fill: t.accentSoft, stroke: t.accent, width: 2})
+	p.box(across(rockBox), style{fill: t.accentSoft, stroke: t.accent, width: 2})
+	p.text(shipBox.Center().AddXY(-8, -16), "middle", "ship", t.accent)
+	p.text(across(rockBox).Center().AddXY(0, 22), "middle", "rock", t.accent)
+	p.pointer(shot.Origin, geom.Pt(view.Max.X-4, shot.Origin.Y), t.cool)
+	p.dot(shot.Origin, t.cool)
+	p.note = "the two touch across the edge, and the shot meets both"
+
+	return []*panel{p}
+}
+
 func quoted(post string, values ...string) {
 	text, err := os.ReadFile(filepath.Join(directory, posts, post, "index.md"))
 	if err != nil {
@@ -164,4 +319,15 @@ func quoted(post string, values ...string) {
 			panic(fmt.Sprintf("diagrams: a figure of %s draws %s, which its post does not quote", post, value))
 		}
 	}
+}
+
+func lattice(view geom.Box[float64], size float64) []geom.Box[float64] {
+	var cells []geom.Box[float64]
+	for y := math.Floor(view.Min.Y/size) * size; y < view.Max.Y; y += size {
+		for x := math.Floor(view.Min.X/size) * size; x < view.Max.X; x += size {
+			cells = append(cells, geom.BoxFromMin(geom.Pt(x, y), geom.SzU(size)))
+		}
+	}
+
+	return cells
 }

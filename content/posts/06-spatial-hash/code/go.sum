@@ -1,0 +1,6 @@
+github.com/gravitton/assert v1.9.0 h1:TSE2x8ElQbn2gHUcI6KFJQNdwhmiVM2CwKQKaPHLHEA=
+github.com/gravitton/assert v1.9.0/go.mod h1:yVqrLcw3zNJ/nttsqylX+C5Z12Yow7cC6ZB4k92pHik=
+github.com/gravitton/geometry v1.24.0 h1:+hq9pEoc6eccJR9v/cS2hwAfJ49dohs0VXmrQWVt/2w=
+github.com/gravitton/geometry v1.24.0/go.mod h1:nCPh9NECpqmw2Pj92cng3Zf6txnWBl+b9Hl6PA1ov04=
+github.com/gravitton/spatial v0.2.0 h1:UYCoC2yAvGJmmX6yEW2mLsrvB1HRlW0ThPLNtUu4i4E=
+github.com/gravitton/spatial v0.2.0/go.mod h1:NsN5AIwEwcCHcKxKTRfk3WZmgHZofGpJFmP5zv/qYVE=
