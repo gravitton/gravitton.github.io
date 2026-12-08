@@ -190,7 +190,7 @@ and [grid](https://pkg.go.dev/github.com/gravitton/grid).
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/01-gravitton-libraries/code),
-pinned to `geometry v1.24.0`, `hexagon v1.9.1` and `grid v1.6.1`.
+pinned to `geometry v1.25.0`, `hexagon v1.9.2` and `grid v1.7.0`.
 
 {{< post "generic-numbers" "The next post" >}} takes the first of the shared rules and measures what generics over
 number types cost in Go.

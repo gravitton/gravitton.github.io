@@ -22,14 +22,14 @@ func main() {
 var (
 	wall   = geom.Bx(geom.Pt(20.0, 0.0), geom.Pt(22.0, 10.0))
 	bullet = geom.Circ(geom.Pt(0.0, 5.0), 0.5)
-	flight = geom.Vec(50.0, 0.0)
+	flight = geom.Vec(40.0, 0.0)
 
 	floor = geom.Bx(geom.Pt(1.0, 6.0), geom.Pt(9.0, 8.0))
 	ball  = geom.Circ(geom.Pt(4.0, 5.0), 1.5)
 )
 
 func tunnel() {
-	fmt.Println("a bullet of radius 0.5 flying 50 units a frame through a wall 2 units thick:")
+	fmt.Println("a bullet of radius 0.5 flying 40 units a frame through a wall 2 units thick:")
 	fmt.Println("  intersects the wall before the frame:", bullet.IntersectsBox(wall))
 	fmt.Println("  intersects the wall after the frame: ", bullet.Translate(flight).IntersectsBox(wall))
 	hit, ok := geom.Sweep[float64](bullet, flight, wall)
@@ -80,12 +80,16 @@ var (
 )
 
 func interfaces() {
+	var a, b geom.Shape[float64] = ball, floor
 	fmt.Println("allocations of one test, the shapes known and as Shape values:")
-	fmt.Println("  ball.IntersectsBox(floor):          ", testing.AllocsPerRun(100, func() {
+	fmt.Println("  ball.IntersectsBox(floor):            ", testing.AllocsPerRun(100, func() {
 		sinkBool = ball.IntersectsBox(floor)
 	}))
 	fmt.Println("  geom.Intersects[float64](ball, floor):", testing.AllocsPerRun(100, func() {
 		sinkBool = geom.Intersects[float64](ball, floor)
+	}))
+	fmt.Println("  geom.Intersects(a, b) of Shape values:", testing.AllocsPerRun(100, func() {
+		sinkBool = geom.Intersects(a, b)
 	}))
 }
 

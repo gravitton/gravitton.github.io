@@ -1,21 +1,21 @@
 ---
 title: "2D collision detection in Go: contacts, sweeps and raycasts"
 date: 2026-12-01
-lastmod: 2026-12-03
+lastmod: 2026-12-08
 slug: collisions
 draft: false
-description: "A bullet flying fifty units a frame is clear of a two-unit wall at both ends of the frame. Intersects says it never touched the wall; Sweep says where it did."
+description: "A bullet flying forty units a frame is clear of a two-unit wall at both ends of the frame. Intersects says it never touched the wall; Sweep says where it did."
 repository: geometry
 keywords: ["Go", "2D collision detection", "continuous collision", "swept collision", "tunneling", "raycast", "contact normal", "penetration depth", "Minkowski difference", "geometry"]
 ---
 
-A bullet with a radius of half a unit flies fifty units a frame. A wall is two units thick. Ask whether the bullet
+A bullet with a radius of half a unit flies forty units a frame. A wall is two units thick. Ask whether the bullet
 intersects the wall at the start of the frame, and at the end:
 
 ```go
 wall := geom.Bx(geom.Pt(20.0, 0.0), geom.Pt(22.0, 10.0))
 bullet := geom.Circ(geom.Pt(0.0, 5.0), 0.5)
-flight := geom.Vec(50.0, 0.0)
+flight := geom.Vec(40.0, 0.0)
 
 bullet.IntersectsBox(wall)                   // false
 bullet.Translate(flight).IntersectsBox(wall) // false
@@ -27,11 +27,11 @@ as a bug report about a fast enemy walking through a thin floor. The fix is to a
 
 ```go
 hit, ok := geom.Sweep[float64](bullet, flight, wall)
-// true, at (20,5), normal ⟨-1,0⟩, 0.39 of the way
+// true, at (20,5), normal ⟨-1,0⟩, 0.49 of the way
 bullet.Translate(flight.Multiply(hit.Fraction)) // the bullet stops at (19.5,5)
 ```
 
-![A bullet drawn at the start and at the end of its flight on either side of a two-unit wall, clear of it in both, and the bullet swept into the wall and stopped against it, with the normal of the hit](tunnelling-light.svg "The bullet, the wall and the flight above: `IntersectsBox` is false at both ends, and `Sweep` stops the bullet at fraction 0.39.")
+![A bullet drawn at the start and at the end of its flight on either side of a two-unit wall, clear of it in both, and the bullet swept into the wall and stopped against it, with the normal of the hit](tunnelling-light.svg "The bullet, the wall and the flight above: `IntersectsBox` is false at both ends, and `Sweep` stops the bullet at fraction 0.49.")
 {.plain}
 
 [`gravitton/geometry`](https://github.com/gravitton/geometry) answers three kinds of question between any two
@@ -40,9 +40,8 @@ earlier post mean for a body at rest, and what the answers cost.
 
 ## Test, correct, predict
 
-Every shape but the ellipse tests the others by name, with `Intersects<Kind>` and `Collide<Kind>`, and
-`Contains<Kind>` where it has an inside, and a ray has a `Hit<Kind>` for each of them. Package functions take any
-two shapes, an ellipse among them:
+Every shape tests the others by name, with `Intersects<Kind>` and `Collide<Kind>`, and `Contains<Kind>` where it
+has an inside, and a ray has a `Hit<Kind>` for each of them. Package functions take any two shapes:
 
 | Question | Call | Answer |
 |---|---|---|
@@ -124,7 +123,8 @@ sweeping `a` by `motion` into `b` is a ray cast from the origin against that dif
 built: a cast needs only its farthest point in a direction, the support, and the support of a difference is the
 difference of the supports. So `Sweep` works for any two convex shapes that can name their support, and the
 package documentation says what it does for the rest: a polygon that is not convex is swept edge by edge, a sector
-past half a turn as its two halves.
+past half a turn as its two halves. The pairs a game sweeps most, a circle against a circle, a capsule, a segment,
+a rectangle or a box, and a box against a box, are solved in closed form instead, the bullet among them.
 
 The fraction stops within the tolerance short of the touch, and a sweep of two shapes that already intersect
 returns nothing, both stated in the documentation. Together they say how the three questions divide the work: a
@@ -134,23 +134,25 @@ to hold, not a motion for `Sweep` to find again.
 ## What it costs
 
 A test between two shapes whose kinds are known is a method, and the method allocates nothing. The package
-functions take the `Shape` interface, so a shape passed to one escapes to the heap:
+functions take their shapes as type parameters, so a shape passed to one stays where it is, and they allocate
+nothing either:
 
 | | ns | allocations |
 |---|---|---|
-| `ball.IntersectsBox(floor)` | 6.6 | 0 |
-| `ball.CollideBox(floor)` | 113 | 0 |
-| `geom.Collide(ball, floor)` | 152 | 2 |
-| `geom.Sweep(bullet, flight, wall)` | 520 | 2 |
-| `ray.HitRectangle(mirror)` | 371 | 0 |
-| `geom.Raycast(ray, mirror)` | 398 | 1 |
+| `ball.IntersectsBox(floor)` | 6.8 | 0 |
+| `ball.CollideBox(floor)` | 24 | 0 |
+| `geom.Collide(ball, floor)` | 45 | 0 |
+| `geom.Sweep(bullet, flight, wall)` | 54 | 0 |
+| `ray.HitRectangle(mirror)` | 345 | 0 |
+| `geom.Raycast(ray, mirror)` | 352 | 0 |
 
-The same test through the interface, `geom.Intersects[float64](ball, floor)`, allocates twice where the named
-method allocates nothing. The documentation of every function says so, and the advice follows from it: a loop that
-knows its types calls the method, and the functions are for the pass over mixed shapes, where the interface is the
-point.
+Until v1.25 they took the `Shape` interface, and the same test, `geom.Intersects[float64](ball, floor)`,
+allocated twice where the named method allocated nothing. Now a function costs only the finding of the method it
+ends in, and shapes already held as `Shape` values, in a slice of mixed kinds, allocate nothing more either. A loop
+that knows its types still calls the method, and the functions are for the pass over mixed shapes, where the
+interface is the point.
 
-Half a microsecond per pair is cheap, and a thousand entities have half a million pairs. Which of them are worth
+Fifty nanoseconds per pair is cheap, and a thousand entities have half a million pairs. Which of them are worth
 the sweep is a different question, with a different structure, in {{< post "spatial-hash" "the next post" >}}.
 
 ## What it leaves out
@@ -162,4 +164,4 @@ the engine built on these libraries, and to its own series.
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/05-collisions/code), pinned to
-`geometry v1.24.0`, run on an Apple M3 with Go 1.27.4; each timing is the median of five runs.
+`geometry v1.25.0`, run on an Apple M3 with Go 1.27.4; each timing is the median of five runs.

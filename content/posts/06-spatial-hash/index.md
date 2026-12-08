@@ -114,7 +114,7 @@ index.Set(bullet, shape.Bounds())
 index.Pairs() // [], the bullet has not reached the wall
 
 index.Set(bullet, shape.Bounds().Union(shape.Translate(flight).Bounds()))
-index.Pairs() // [{1 2}], and geom.Sweep of that pair stops it at 0.39
+index.Pairs() // [{1 2}], and geom.Sweep of that pair stops it at 0.49
 ```
 
 A body that moves farther in a frame than it is wide is stored under the box of its whole flight, the union of
@@ -213,4 +213,4 @@ the other libraries, is {{< post "breaking-changes-after-v1" "the last post of t
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/06-spatial-hash/code), pinned to
-`spatial v0.2.0` and `geometry v1.24.0`, run on an Apple M3 with Go 1.27.4.
+`spatial v0.2.0` and `geometry v1.25.0`, run on an Apple M3 with Go 1.27.4.

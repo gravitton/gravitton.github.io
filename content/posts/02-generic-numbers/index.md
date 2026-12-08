@@ -167,6 +167,6 @@ still count as inside, which is {{< post "closed-boundaries" "the next post" >}}
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/02-generic-numbers/code), pinned to
-`geometry v1.24.0`, measured on an Apple M3 with Go 1.27.4; its `default.pgo` is the profile it records. The inlining
+`geometry v1.25.0`, measured on an Apple M3 with Go 1.27.4; its `default.pgo` is the profile it records. The inlining
 costs are the compiler's own, from `go build -gcflags=-m=2` for each architecture, which the code runs and checks;
 the timings were not repeated on amd64.

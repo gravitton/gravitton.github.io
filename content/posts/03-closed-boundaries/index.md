@@ -164,7 +164,7 @@ Since v1.14 a point with a NaN coordinate is inside no shape.
 ## What it costs
 
 A tolerant comparison is a subtraction and a comparison. Measured on an Apple M3 with Go 1.27.4 and
-`geometry v1.24.0`, each the median of five runs, with no allocations anywhere:
+`geometry v1.25.0`, each the median of five runs, with no allocations anywhere:
 
 | Benchmark | ns/op |
 |---|---|
@@ -215,4 +215,4 @@ ask, which is {{< post "fused-multiply-add" "the next post: the same bits on amd
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/03-closed-boundaries/code), pinned to
-`geometry v1.24.0`; the timings were not repeated on amd64.
+`geometry v1.25.0`; the timings were not repeated on amd64.

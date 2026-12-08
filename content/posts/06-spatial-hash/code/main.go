@@ -194,11 +194,11 @@ func swept() {
 		bullet Entity = 2
 	)
 	shape := geom.Circ(geom.Pt(0.0, 5.0), 0.5)
-	flight := geom.Vec(50.0, 0.0)
+	flight := geom.Vec(40.0, 0.0)
 	block := geom.Bx(geom.Pt(20.0, 0.0), geom.Pt(22.0, 10.0))
 	hash := spatial.NewHash[Entity](cellSize)
 	hash.Set(wall, block)
-	fmt.Println("the bullet of the collisions post, 50 units a frame through a wall 2 units thick:")
+	fmt.Println("the bullet of the collisions post, 40 units a frame through a wall 2 units thick:")
 	hash.Set(bullet, shape.Bounds())
 	fmt.Println("  pairs with the box of the bullet where it is:", hash.Pairs())
 	hash.Set(bullet, shape.Bounds().Union(shape.Translate(flight).Bounds()))

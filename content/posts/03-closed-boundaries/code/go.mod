@@ -2,4 +2,4 @@ module github.com/gravitton/gravitton.github.io/content/posts/03-closed-boundari
 
 go 1.27
 
-require github.com/gravitton/geometry v1.24.0
+require github.com/gravitton/geometry v1.25.0

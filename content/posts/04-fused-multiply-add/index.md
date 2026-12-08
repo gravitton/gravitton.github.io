@@ -162,4 +162,4 @@ different order every time it is ranged, which is why the cells a query returns 
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/04-fused-multiply-add/code), pinned to
-`geometry v1.24.0` and run on an Apple M3 with Go 1.27.4. CI runs it on amd64, where every count is zero.
+`geometry v1.25.0` and run on an Apple M3 with Go 1.27.4. CI runs it on amd64, where every count is zero.
