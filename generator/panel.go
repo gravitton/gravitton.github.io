@@ -12,6 +12,16 @@ const (
 	yardScale = 2.25
 )
 
+type sizes struct {
+	small  float64
+	medium float64
+	large  float64
+}
+
+var (
+	hexCells = sizes{small: 14, medium: 17, large: 32}
+)
+
 type panel struct {
 	canvas
 	cell float64

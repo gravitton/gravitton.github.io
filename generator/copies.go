@@ -22,6 +22,8 @@ var copies = []copied{
 	{posts + "05-collisions/collisions", "geometry", "collisions"},
 	{posts + "05-collisions/casts", "geometry", "casts"},
 	{posts + "06-spatial-hash/queries", "spatial", "queries"},
+	{posts + "07-hex-line-of-sight/walk", "hexagon", "walk"},
+	{posts + "07-hex-line-of-sight/sight", "hexagon", "sight"},
 }
 
 func init() {

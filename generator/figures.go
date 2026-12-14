@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	geom "github.com/gravitton/geometry"
+	hex "github.com/gravitton/hexagon"
 	"github.com/gravitton/spatial"
 )
 
@@ -22,6 +23,8 @@ var figures = []figure{
 	{posts + "06-spatial-hash/once", once},
 	{posts + "06-spatial-hash/sight", sight},
 	{posts + "06-spatial-hash/wrapped", wrapped},
+	{posts + "07-hex-line-of-sight/sweep", sweep},
+	{posts + "07-hex-line-of-sight/cone", cone},
 }
 
 func inlining(t theme) []*panel {
@@ -309,6 +312,90 @@ func wrapped(t theme) []*panel {
 	return []*panel{p}
 }
 
+func sweep(t theme) []*panel {
+	const (
+		post   = "07-hex-line-of-sight"
+		radius = 40
+		window = 10
+	)
+	random := rand.New(rand.NewPCG(9, 10))
+	walls := map[hex.Hex]bool{}
+	for _, h := range origin.Range(radius) {
+		if h != origin && random.IntN(12) == 0 {
+			walls[h] = true
+		}
+	}
+	blocked := func(h hex.Hex) bool {
+		return walls[h]
+	}
+	seen := map[hex.Hex]bool{}
+	for h := range origin.FieldOfViewSeq(radius, blocked) {
+		seen[h] = true
+	}
+
+	for h := range origin.SpiralSeq(radius) {
+		if origin.HasLineOfSight(h, blocked) != seen[h] {
+			panic(fmt.Sprintf("diagrams: the sweep and the line of sight part at %v", h))
+		}
+	}
+
+	p := newPanel(t, fmt.Sprintf("origin.FieldOfView(%d, blocked)", radius))
+	p.cell = hexCells.small
+	shown := 0
+	for _, h := range origin.Range(window) {
+		fill := t.shade
+		switch {
+		case h == origin:
+			fill = t.accent
+		case walls[h]:
+			fill = t.wall
+		case seen[h]:
+			fill = t.accentSoft
+			shown++
+		}
+		p.hexagon(h, style{fill: fill, stroke: t.edge, width: 1})
+	}
+	p.note = fmt.Sprintf("the %d nearest rings: %d of %d hexes seen", window, shown, hex.RangeLen(window)-1)
+	quoted(post, spaced(len(seen)), spaced(hex.RangeLen(radius)), fmt.Sprintf("%d of %d", shown, hex.RangeLen(window)-1))
+
+	return []*panel{p}
+}
+
+func cone(t theme) []*panel {
+	const (
+		post   = "07-hex-line-of-sight"
+		radius = 6
+	)
+	notes := map[int]string{
+		1: "half a turn either side, 30°: the borders run through hex centers",
+		2: "one turn either side: the borders run through hex centers",
+	}
+	quoted(post, "30°", fmt.Sprintf("guard.Sector(%d, hex.QPlus, 2)", radius))
+
+	var panels []*panel
+	for _, turns := range []int{2, 1} {
+		p := newPanel(t, fmt.Sprintf("guard.Sector(%d, hex.QPlus, %d)", radius, turns))
+		p.cell = hexCells.medium
+		p.note = notes[turns]
+		for _, h := range origin.Range(radius) {
+			p.hexagon(h, style{fill: t.cell, stroke: t.edge, width: 1})
+		}
+		for _, h := range origin.Sector(radius, hex.QPlus, turns) {
+			p.hexagon(h, style{fill: t.accentSoft, stroke: t.edge, width: 1})
+		}
+		p.hexagon(origin, style{fill: t.accent, stroke: t.edge, width: 1})
+		reach := radius * math.Cos(float64(turns%2)*math.Pi/6)
+		along := hexCenter(origin.Neighbor(hex.QPlus)).Subtract(hexCenter(origin)).Multiply(reach)
+		for _, side := range []float64{-1, 1} {
+			border := along.Rotate(side * float64(turns) * math.Pi / 6)
+			p.line(hexCenter(origin), hexCenter(origin).Add(border), style{stroke: t.muted, width: 1.2, dashed: true})
+		}
+		panels = append(panels, p)
+	}
+
+	return panels
+}
+
 func quoted(post string, values ...string) {
 	text, err := os.ReadFile(filepath.Join(directory, posts, post, "index.md"))
 	if err != nil {
@@ -319,6 +406,15 @@ func quoted(post string, values ...string) {
 			panic(fmt.Sprintf("diagrams: a figure of %s draws %s, which its post does not quote", post, value))
 		}
 	}
+}
+
+func spaced(count int) string {
+	text := fmt.Sprint(count)
+	if len(text) <= 3 {
+		return text
+	}
+
+	return spaced(count/1000) + " " + text[len(text)-3:]
 }
 
 func lattice(view geom.Box[float64], size float64) []geom.Box[float64] {
