@@ -48,8 +48,10 @@ var figures = []figure{
 	{posts + "06-spatial-hash/flight", fastBullet},
 	{posts + "06-spatial-hash/sight", sight},
 	{posts + "06-spatial-hash/wrapped", wrapped},
+	{posts + "07-hex-line-of-sight/line", walked},
 	{posts + "07-hex-line-of-sight/sweep", sweep},
 	{posts + "07-hex-line-of-sight/cone", cone},
+	{posts + "07-hex-line-of-sight/chunks", chunks},
 }
 
 func moving(t theme) []*panel {
@@ -1131,6 +1133,56 @@ func wrapped(t theme) []*panel {
 	return []*panel{p}
 }
 
+func walked(t theme) []*panel {
+	const post = "07-hex-line-of-sight"
+	intruder := hex.Pt(3, 1)
+	path := origin.LineTo(intruder)
+	cases := []struct {
+		caption string
+		walls   []hex.Hex
+		seen    bool
+	}{
+		{"seenAlong(guard, intruder, among(hex.Pt(1, 1)))", []hex.Hex{hex.Pt(1, 1)}, false},
+		{"seenAlong(guard, intruder, among())", nil, true},
+	}
+
+	var panels []*panel
+	for _, c := range cases {
+		quoted(post, c.caption)
+		if slices.ContainsFunc(path[1:len(path)-1], func(h hex.Hex) bool {
+			return slices.Contains(c.walls, h)
+		}) == c.seen {
+			panic(fmt.Sprintf("diagrams: %s no longer answers %t", c.caption, c.seen))
+		}
+
+		p := newPanel(t, c.caption)
+		p.cell = hexCells.medium
+		for _, h := range hex.Pt(1, 1).Range(3) {
+			p.hexagon(h, style{fill: t.cell, stroke: t.edge, width: 1})
+		}
+		for _, h := range c.walls {
+			p.hexagon(h, style{fill: t.wall, stroke: t.edge, width: 1})
+		}
+		for _, h := range path {
+			p.hexagon(h, style{fill: "none", stroke: t.cool, width: 2})
+		}
+		p.hexagon(origin, style{fill: t.accent, stroke: t.edge, width: 1})
+		p.hexagon(intruder, style{fill: t.accentSoft, stroke: t.edge, width: 1})
+		if c.seen {
+			p.line(hexCenter(origin), hexCenter(intruder), style{stroke: t.accent, width: 2})
+			p.note = "every hex between the ends is open: seen"
+		} else {
+			p.line(hexCenter(origin), hexCenter(intruder), style{stroke: t.muted, width: 1.5, dashed: true})
+			p.note = "the line crosses the wall: hidden"
+		}
+		p.canvas.text(p.scaled(hexCenter(origin)), font{size: 11}, span{"a", t.onAccent})
+		p.canvas.text(p.scaled(hexCenter(intruder)), font{size: 11}, span{"b", t.ink})
+		panels = append(panels, p)
+	}
+
+	return panels
+}
+
 func sweep(t theme) []*panel {
 	const (
 		post   = "07-hex-line-of-sight"
@@ -1158,7 +1210,7 @@ func sweep(t theme) []*panel {
 		}
 	}
 
-	p := newPanel(t, fmt.Sprintf("origin.FieldOfView(%d, blocked)", radius))
+	p := newPanel(t, fmt.Sprintf("guard.FieldOfView(%d, blocked)", radius))
 	p.cell = hexCells.small
 	shown := 0
 	for _, h := range origin.Range(window) {
@@ -1213,6 +1265,54 @@ func cone(t theme) []*panel {
 	}
 
 	return panels
+}
+
+func chunks(t theme) []*panel {
+	const (
+		post   = "07-hex-line-of-sight"
+		radius = 8
+	)
+	fills := [3]string{t.accentSoft, t.coolSoft, t.leafSoft}
+	tiled := func(caption string, chunk hex.Hex, beside ...hex.Hex) *panel {
+		p := newPanel(t, caption)
+		p.cell = hexCells.small
+		center := chunk.ChunkCenter(radius)
+		for _, h := range append(center.Range(radius), beside...) {
+			of := h.Chunk(radius)
+			p.hexagon(h, style{fill: fills[geom.FloorMod(of.Q-of.R, len(fills))], stroke: t.edge, width: 1})
+		}
+		for _, h := range center.Ring(radius) {
+			for _, neighbor := range h.Neighbors() {
+				if neighbor.Chunk(radius) != chunk {
+					p.border(h, neighbor, style{stroke: t.ink, width: 2})
+				}
+			}
+		}
+
+		return p
+	}
+
+	fled := hex.Pt(20, 5)
+	chunk, local := fled.Chunk(radius), fled.ChunkLocal(radius)
+	center := chunk.ChunkCenter(radius)
+	holding := tiled(fmt.Sprintf("fled.Chunk(%d)", radius), chunk, center.Ring(radius+1)...)
+	holding.line(hexCenter(center), hexCenter(fled), style{stroke: t.accent, width: 2})
+	holding.hexagon(center, style{fill: t.cool, stroke: t.edge, width: 1})
+	holding.hexagon(fled, style{fill: t.accent, stroke: t.edge, width: 1})
+	holding.note = fmt.Sprintf("the chunk %v: the intruder is %v from its center, in slot %d", chunk, local, fled.ChunkIndex(radius))
+	quoted(post, chunk.String(), local.String(), fmt.Sprint(fled.ChunkIndex(radius)))
+
+	edge := hex.Pt(radius, 0)
+	step := edge.Add(hex.Pt(1, 0))
+	landed := step.ChunkLocal(radius)
+	wrap := tiled(fmt.Sprintf("step.ChunkLocal(%d)", radius), origin, step)
+	wrap.hexagon(step, style{fill: t.cool, stroke: t.edge, width: 1})
+	wrap.hexagon(landed, style{fill: t.accent, stroke: t.edge, width: 1})
+	wrap.pointer(hexCenter(step), hexCenter(landed), t.ink)
+	wrap.note = fmt.Sprintf("one step past %v is read at %v, on the far side", edge, landed)
+	quoted(post, edge.String(), landed.String())
+
+	return []*panel{holding, wrap}
 }
 
 func quoted(post string, values ...string) {
