@@ -19,7 +19,8 @@ type sizes struct {
 }
 
 var (
-	hexCells = sizes{small: 14, medium: 17, large: 32}
+	squareCells = sizes{small: 17, medium: 28, large: 48}
+	hexCells    = sizes{small: 14, medium: 17, large: 32}
 )
 
 type panel struct {
@@ -63,6 +64,10 @@ func (p *panel) area(points []point, s style) {
 	p.polygon(p.scaledOf(points), s)
 }
 
+func (p *panel) path(points []point, s style) {
+	p.polyline(p.scaledOf(points), s)
+}
+
 func (p *panel) line(a, b point, s style) {
 	p.canvas.line(p.scaled(a), p.scaled(b), s)
 }
@@ -88,12 +93,20 @@ func (p *panel) box(box geom.Box[float64], s style) {
 	p.area(box.Polygon().Points, s)
 }
 
+func (p *panel) disc(circle geom.Circle[float64], s style) {
+	p.circle(p.scaled(circle.Center), circle.Radius*p.cell, s)
+}
+
 func (p *panel) dot(at point, color string) {
 	p.circle(p.scaled(at), 4, style{fill: color})
 }
 
 func (p *panel) ring(at point, color string) {
 	p.circle(p.scaled(at), 4, style{fill: p.theme.cell, stroke: color, width: 1.5})
+}
+
+func (p *panel) body(at point, radius float64, color string) {
+	p.circle(p.scaled(at), radius*p.cell, style{fill: color})
 }
 
 func (p *panel) scaled(at point) point {

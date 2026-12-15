@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	geom "github.com/gravitton/geometry"
+	"github.com/gravitton/grid"
 	hex "github.com/gravitton/hexagon"
 	"github.com/gravitton/spatial"
 )
@@ -17,6 +18,12 @@ import (
 const posts = "content/posts/"
 
 var figures = []figure{
+	{posts + "01-gravitton-libraries/moving", moving},
+	{posts + "01-gravitton-libraries/cursor", cursor},
+	{posts + "01-gravitton-libraries/storage", storage},
+	{posts + "01-gravitton-libraries/seen", seen},
+	{posts + "01-gravitton-libraries/squares", squares},
+	{posts + "01-gravitton-libraries/layouts", layouts},
 	{posts + "02-generic-numbers/inlining", inlining},
 	{posts + "03-closed-boundaries/corners", corners},
 	{posts + "04-fused-multiply-add/rounding", rounding},
@@ -25,6 +32,225 @@ var figures = []figure{
 	{posts + "06-spatial-hash/wrapped", wrapped},
 	{posts + "07-hex-line-of-sight/sweep", sweep},
 	{posts + "07-hex-line-of-sight/cone", cone},
+}
+
+func moving(t theme) []*panel {
+	area := geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(10.0, 10.0))
+	soft := style{fill: t.cell, stroke: t.muted, width: 1.5, dashed: true}
+	solid := style{fill: t.accentSoft, stroke: t.accent, width: 2}
+
+	velocity := geom.Vec(3.0, -2.0)
+	player := geom.Circ(geom.Pt(2.0, 7.0), 1.5)
+	moved := paper(t, "player.Translate(velocity)", area)
+	moved.disc(player, soft)
+	moved.disc(player.Translate(velocity), solid)
+	moved.pointer(player.Center, player.Center.Add(velocity), t.ink)
+	moved.note = "moving it moves one point"
+
+	crate := geom.Rect(geom.Pt(5.0, 5.0), geom.Sz(6.0, 3.0), 0)
+	turned := paper(t, "crate.Rotate(math.Pi / 6)", area)
+	turned.area(crate.Polygon().Points, soft)
+	turned.area(crate.Rotate(math.Pi/6).Polygon().Points, solid)
+	turned.dot(crate.Center, t.ink)
+	turned.note = "turned about its center"
+
+	ship := geom.Pol([]point{{X: 0, Y: -1}, {X: 1, Y: 1}, {X: -1, Y: 1}})
+	place := geom.TRSMatrix(5.0, 5.0, math.Pi/2, 2.0, 3.0)
+	placed := paper(t, "ship.Transform(place)", area)
+	placed.area(ship.Translate(geom.Vec(1.5, 1.5)).Points, soft)
+	placed.area(ship.Transform(place).Points, solid)
+	placed.named(geom.Pt(1.5, 3.2), "ship", 0, 0)
+	placed.note = "scaled, turned and moved"
+
+	return []*panel{moved, turned, placed}
+}
+
+func cursor(t theme) []*panel {
+	const post = "01-gravitton-libraries"
+	at := hex.FracPt(0.48, 0.3)
+	alone := hex.Pt(int(math.Round(at.Q)), int(math.Round(at.R)))
+	rounded := at.Round()
+	if alone == rounded {
+		panic("diagrams: rounding each coordinate alone no longer names another hex")
+	}
+
+	drawn := func(caption string, named hex.Hex) *panel {
+		p := newPanel(t, caption)
+		p.cell = hexCells.large
+		for _, h := range origin.Range(1) {
+			s := style{fill: t.cell, stroke: t.edge, width: 1}
+			if h == named {
+				s = style{fill: t.accentSoft, stroke: t.accent, width: 2}
+			}
+			p.hexagon(h, s)
+			p.canvas.text(p.scaled(hexCenter(h).AddXY(0, 0.55)), font{size: 10}, span{fmt.Sprintf("%d,%d", h.Q, h.R), t.muted})
+		}
+		away := fmt.Sprintf("%g", math.Round(hexPoint(at).DistanceTo(hexCenter(named))*100)/100)
+		p.line(hexCenter(named), hexPoint(at), style{stroke: t.accent, width: 1.5, dashed: true})
+		p.dot(hexCenter(named), t.accent)
+		p.dot(hexPoint(at), t.ink)
+		p.note = fmt.Sprintf("the cursor is %s from the center of (%d,%d)", away, named.Q, named.R)
+		quoted(post, away)
+
+		return p
+	}
+
+	naive := drawn("hex.Pt(int(math.Round(cursor.X)), int(math.Round(cursor.Y)))", alone)
+	corners := []hex.FractionalHex{hex.FracPt(-0.5, -0.5), hex.FracPt(0.5, -0.5), hex.FracPt(0.5, 0.5), hex.FracPt(-0.5, 0.5)}
+	cell := make([]point, len(corners))
+	for i, corner := range corners {
+		cell[i] = hexPoint(corner)
+	}
+	naive.area(cell, style{stroke: t.ink, width: 1.5, dashed: true})
+
+	return []*panel{naive, drawn("hex.FracPt(cursor.X, cursor.Y).Round()", rounded)}
+}
+
+func storage(t theme) []*panel {
+	const (
+		post    = "01-gravitton-libraries"
+		columns = 5
+		rows    = 4
+	)
+	marked := hex.OffsetOddR.From(geom.Pt(columns-1, rows-1))
+
+	block := func(caption string, hexOf func(x, y int) hex.Hex) *panel {
+		p := newPanel(t, caption)
+		p.cell = hexCells.large
+		for y := range rows {
+			for x := range columns {
+				h := hexOf(x, y)
+				s := style{fill: t.cell, stroke: t.edge, width: 1}
+				color := t.muted
+				if h == marked {
+					s = style{fill: t.accentSoft, stroke: t.accent, width: 2}
+					color = t.ink
+				}
+				p.hexagon(h, s)
+				p.canvas.text(p.scaled(hexCenter(h)), font{size: 10}, span{fmt.Sprintf("%d,%d", h.Q, h.R), color})
+			}
+		}
+
+		return p
+	}
+
+	axial := block("hex.Pt(q, r)", hex.Pt)
+	axial.note = "axial coordinates from zero: a slanted block"
+	offset := block("hex.OffsetOddR.From(geom.Pt(x, y))", func(x, y int) hex.Hex {
+		return hex.OffsetOddR.From(geom.Pt(x, y))
+	})
+	offset.note = fmt.Sprintf("columns and rows of an array: column %d of row %d is the hex (%d,%d)", columns-1, rows-1, marked.Q, marked.R)
+	quoted(post, fmt.Sprintf("(%d,%d)", marked.Q, marked.R))
+
+	return []*panel{axial, offset}
+}
+
+func seen(t theme) []*panel {
+	const (
+		post   = "01-gravitton-libraries"
+		radius = 6
+	)
+	var scout, goal hex.Hex
+	walls := map[hex.Hex]bool{}
+	level := make([]hex.Hex, 0, mapSize().Area())
+	for y, row := range seriesMap {
+		for x, r := range row {
+			h := hex.OffsetOddR.From(geom.Pt(x, y))
+			level = append(level, h)
+			switch r {
+			case '#':
+				walls[h] = true
+			case 'S':
+				scout = h
+			case 'G':
+				goal = h
+			}
+		}
+	}
+	blocked := func(h hex.Hex) bool {
+		return walls[h]
+	}
+	if scout.HasLineOfSight(goal, blocked) {
+		panic("diagrams: the scout sees the goal")
+	}
+	visible := map[hex.Hex]bool{}
+	for _, h := range scout.FieldOfView(radius, blocked) {
+		visible[h] = true
+	}
+
+	p := newPanel(t, fmt.Sprintf("scout.FieldOfView(%d, blocked)", radius))
+	p.cell = hexCells.medium
+	count := 0
+	for _, h := range level {
+		fill := t.cell
+		switch {
+		case walls[h]:
+			fill = t.wall
+		case visible[h]:
+			fill = t.accentSoft
+		case scout.DistanceTo(h) <= radius:
+			fill = t.shade
+		}
+		if visible[h] {
+			count++
+		}
+		p.hexagon(h, style{fill: fill, stroke: t.edge, width: 1})
+	}
+	p.hexagon(scout, style{fill: t.accent, stroke: t.edge, width: 1})
+	p.hexagon(goal, style{fill: t.cool, stroke: t.edge, width: 1})
+	p.line(hexCenter(scout), hexCenter(goal), style{stroke: t.muted, width: 1.5, dashed: true})
+	p.note = fmt.Sprintf("%d hexes of the map seen within %d steps; the goal is behind a wall", count, radius)
+	quoted(post, fmt.Sprintf("%d hexes", count))
+
+	return []*panel{p}
+}
+
+func squares(t theme) []*panel {
+	return []*panel{
+		mapped(t, "grid.NewRect", grid.NewRect[tile](mapSize(), grid.RectCellScale(squareCells.small))),
+	}
+}
+
+func layouts(t theme) []*panel {
+	return []*panel{
+		mapped(t, "grid.NewIsometric", grid.NewIsometric[tile](mapSize(), grid.IsometricCellScale(squareCells.small))),
+		mapped(t, "grid.NewHexFlatTop", grid.NewHexFlatTop[tile](mapSize(), grid.HexFlatTopCellScale(squareCells.small))),
+		mapped(t, "grid.NewHexPointyTop", grid.NewHexPointyTop[tile](mapSize(), grid.HexPointyTopCellScale(squareCells.small))),
+	}
+}
+
+func mapped(t theme, caption string, g *grid.Grid[tile]) *panel {
+	const post = "01-gravitton-libraries"
+	cursor := geom.Pt(120.0, 60.0)
+	scout, goal := painted(g)
+	path := g.Path(scout, goal, walkable, stepCost)
+	under := g.IndexAt(cursor)
+
+	p := newPanel(t, caption)
+	p.cell = 1
+	for cell := range g.All() {
+		fill := t.cell
+		switch {
+		case cell.Value().wall:
+			fill = t.wall
+		case cell.Value().cost > 1:
+			fill = t.leafSoft
+		}
+		p.area(cell.Polygon().Polygon().Points, style{fill: fill, stroke: t.edge, width: 1})
+	}
+	p.area(g.Cell(under).Polygon().Polygon().Points, style{stroke: t.ink, width: 2})
+	centers := make([]point, len(path))
+	for i, index := range path {
+		centers[i] = g.Cell(index).Center()
+	}
+	p.path(centers, style{stroke: t.accent, width: 2.5})
+	p.body(g.Cell(scout).Center(), squareCells.small*bodySize, t.accent)
+	p.body(g.Cell(goal).Center(), squareCells.small*bodySize, t.cool)
+	p.ring(cursor, t.ink)
+	p.note = fmt.Sprintf("(%d,%d) under the cursor, a path of %d cells", under.X, under.Y, len(path))
+	quoted(post, fmt.Sprintf("(%d,%d)", under.X, under.Y), fmt.Sprintf("%d cells", len(path)))
+
+	return p
 }
 
 func inlining(t theme) []*panel {

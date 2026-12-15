@@ -18,3 +18,9 @@ func (p *panel) hexagon(h hex.Hex, s style) {
 func hexCenter(h hex.Hex) point {
 	return hexLayout.Center(h.Point())
 }
+
+func hexPoint(h hex.FractionalHex) point {
+	q, r := hexCenter(hex.Pt(1, 0)), hexCenter(hex.Pt(0, 1))
+
+	return geom.Pt(float64(h.Q*q.X)+float64(h.R*r.X), float64(h.Q*q.Y)+float64(h.R*r.Y))
+}

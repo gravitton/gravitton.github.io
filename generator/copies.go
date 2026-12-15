@@ -15,9 +15,6 @@ type copied struct {
 }
 
 var copies = []copied{
-	{posts + "01-gravitton-libraries/shapes", "geometry", "hero"},
-	{posts + "01-gravitton-libraries/hexes", "hexagon", "hero"},
-	{posts + "01-gravitton-libraries/grids", "grid", "hero"},
 	{posts + "05-collisions/tunnelling", "geometry", "tunnelling"},
 	{posts + "05-collisions/collisions", "geometry", "collisions"},
 	{posts + "05-collisions/casts", "geometry", "casts"},

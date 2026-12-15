@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"math"
+	"slices"
 
 	geom "github.com/gravitton/geometry"
 	"github.com/gravitton/grid"
@@ -21,58 +23,66 @@ var rows = []string{
 }
 
 func main() {
-	shapes()
+	moving()
 	hexes()
 	grids()
 }
 
-func shapes() {
-	var walls []geom.Box[float64]
-	var scout, goal geom.Point[float64]
-	for y, row := range rows {
-		for x, tile := range row {
-			box := geom.BoxFromMin(geom.Pt(float64(x), float64(y)), geom.SzU(1.0))
-			switch tile {
-			case '#':
-				walls = append(walls, box)
-			case 'S':
-				scout = box.Center()
-			case 'G':
-				goal = box.Center()
+func moving() {
+	position := geom.Pt(2.0, 7.0)
+	velocity := geom.Vec(3.0, -2.0)
+	position = position.Add(velocity)
+	fmt.Println("geometry: a position moved by a velocity:", position)
+
+	player := geom.Circ(geom.Pt(2.0, 7.0), 1.5)
+	player = player.Translate(velocity)
+	fmt.Println("geometry: a circle moved by the same vector, its center:", player.Center)
+
+	crate := geom.Rect(geom.Pt(5.0, 5.0), geom.Sz(6.0, 3.0), 0)
+	fmt.Println("geometry: a crate, its corners:", slices.Collect(crate.Vertices()))
+	crate = crate.Rotate(math.Pi / 6)
+	fmt.Println("geometry: the crate turned by a twelfth of a turn, its corners:", slices.Collect(crate.Vertices()))
+
+	screen := geom.Bx(geom.Pt(0, 0), geom.Pt(640, 360))
+	fmt.Println("geometry: a screen as a box of whole pixels:", screen.Min, screen.Max, "its bounds of the turned crate:", crate.Bounds())
+
+	ship := geom.Pol([]geom.Point[float64]{{X: 0, Y: -1}, {X: 1, Y: 1}, {X: -1, Y: 1}})
+	place := geom.TRSMatrix(5.0, 5.0, math.Pi/2, 2.0, 3.0)
+	placed := ship.Transform(place)
+	fmt.Println("geometry: a ship scaled, turned and moved by one matrix, its points:", placed.Points)
+
+	shapes := []geom.Shape[float64]{player, crate, placed, geom.Circ(geom.Pt(9.0, 1.0), 0.5)}
+	touching := 0
+	for i, a := range shapes {
+		for _, b := range shapes[i+1:] {
+			if geom.Intersects(a, b) {
+				touching++
 			}
 		}
 	}
-
-	body := geom.Circ(scout, 1.0/3)
-	motion := goal.Subtract(scout)
-	nearest, found := geom.Hit[float64]{}, false
-	for _, wall := range walls {
-		hit, ok := geom.Sweep[float64](body, motion, wall)
-		if ok && (!found || hit.Fraction < nearest.Fraction) {
-			nearest, found = hit, true
-		}
-	}
-	fmt.Printf("geometry: the scout swept toward the goal stops %.0f%% of the way, at %.2f, normal %v\n",
-		100*nearest.Fraction, nearest.Point, nearest.Normal)
-
-	blocked := geom.CubBez(scout, geom.Pt(6.67, 1.33), geom.Pt(10.67, 1.78), goal)
-	clear := geom.CubBez(scout, geom.Pt(9.33, 5.78), geom.Pt(10.67, 3.11), goal)
-	fmt.Printf("geometry: the first curve crosses wall edges %d times, the second %d times\n",
-		crossings(blocked, walls), crossings(clear, walls))
-}
-
-func crossings(curve geom.CubicBezier[float64], walls []geom.Box[float64]) int {
-	count := 0
-	for _, wall := range walls {
-		for edge := range wall.Edges() {
-			count += len(curve.IntersectionSegment(edge))
-		}
-	}
-
-	return count
+	fmt.Printf("geometry: of %d shapes of mixed kinds, %d pairs touch\n", len(shapes), touching)
 }
 
 func hexes() {
+	center := hex.Pt(0, 0)
+	far := hex.Pt(3, -1)
+	fmt.Printf("hexagon: a hex has %d neighbors, %d hexes within two steps, and %v is %d steps away\n",
+		len(center.Neighbors()), len(center.Range(2)), far, far.DistanceTo(center))
+	fmt.Printf("hexagon: %v turned a sixth of a turn about the center is %v\n", far, far.Turn(1))
+
+	cursor := geom.Pt(0.48, 0.3)
+	alone := hex.Pt(int(math.Round(cursor.X)), int(math.Round(cursor.Y)))
+	fractional := hex.FracPt(cursor.X, cursor.Y)
+	fmt.Printf("hexagon: the cursor at %v, each coordinate rounded alone: %v; FractionalHex.Round: %v\n",
+		cursor, alone, fractional.Round())
+
+	fmt.Printf("hexagon: in hexes a corner apart from their center, the cursor is %.2f from the center of %v and %.2f from that of %v\n",
+		apart(fractional, alone.Float()), alone, apart(fractional, fractional.Round().Float()), fractional.Round())
+
+	corner := geom.Pt(4, 3)
+	stored := hex.OffsetOddR.From(corner)
+	fmt.Printf("hexagon: column %d of row %d is the hex %v, and back: %v\n", corner.X, corner.Y, stored, hex.OffsetOddR.To(stored))
+
 	ground := map[hex.Hex]bool{}
 	walls := map[hex.Hex]bool{}
 	var scout, goal hex.Hex
@@ -94,10 +104,16 @@ func hexes() {
 	blocked := func(h hex.Hex) bool {
 		return walls[h]
 	}
-	toward := scout.DirectionTo(goal)
-	fmt.Printf("hexagon: the scout sees %d hexes of the map within 6, %d of them toward the goal; sees the goal: %v\n",
-		onMap(scout.FieldOfView(6, blocked), ground), onMap(scout.FieldOfViewSector(6, toward, 2, blocked), ground),
-		scout.HasLineOfSight(goal, blocked))
+
+	visible := scout.FieldOfView(6, blocked)
+	fmt.Printf("hexagon: the scout sees %d hexes of the map within 6; sees the goal: %v\n",
+		onMap(visible, ground), scout.HasLineOfSight(goal, blocked))
+}
+
+func apart(a, b hex.FractionalHex) float64 {
+	d := a.Subtract(b)
+
+	return math.Hypot(math.Sqrt(3)*(d.Q+d.R/2), 1.5*d.R)
 }
 
 func onMap(hexes []hex.Hex, ground map[hex.Hex]bool) int {
@@ -116,13 +132,17 @@ type Tile struct {
 	cost float64
 }
 
+var mouse = geom.Pt(120.0, 60.0)
+
 func grids() {
-	size := geom.Sz(len(rows[0]), len(rows))
+	size := geom.Sz(15, 9)
 	layouts := []struct {
 		name string
 		grid *grid.Grid[Tile]
 	}{
 		{"rectangular", grid.NewRect[Tile](size, grid.RectCellScale(17))},
+		{"isometric", grid.NewIsometric[Tile](size, grid.IsometricCellScale(17))},
+		{"flat-top", grid.NewHexFlatTop[Tile](size, grid.HexFlatTopCellScale(17))},
 		{"pointy-top", grid.NewHexPointyTop[Tile](size, grid.HexPointyTopCellScale(17))},
 	}
 
@@ -130,8 +150,8 @@ func grids() {
 		scout, goal := paint(l.grid)
 		visible := l.grid.FieldOfView(scout, 6, opaque)
 		path := l.grid.Path(scout, goal, walkable, cost)
-		fmt.Printf("grid: on the %s layout the scout sees %d cells, its path has %d cells\n",
-			l.name, visible.Len(), len(path))
+		fmt.Printf("grid: on the %s layout the mouse at %v is over the cell %v, the scout sees %d cells, its path has %d cells at a cost of %.0f\n",
+			l.name, mouse, l.grid.IndexAt(mouse), visible.Len(), len(path), total(l.grid, path))
 	}
 }
 
@@ -154,6 +174,15 @@ func paint(g *grid.Grid[Tile]) (scout, goal grid.Index) {
 	}
 
 	return scout, goal
+}
+
+func total(g *grid.Grid[Tile], path []grid.Index) float64 {
+	sum := 0.0
+	for i := 1; i < len(path); i++ {
+		sum += cost(g.Cell(path[i-1]), g.Cell(path[i]))
+	}
+
+	return sum
 }
 
 func opaque(cell grid.Cell[Tile]) bool {
