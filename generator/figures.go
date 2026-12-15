@@ -34,6 +34,7 @@ var figures = []figure{
 	{posts + "03-closed-boundaries/far", far},
 	{posts + "03-closed-boundaries/tiles", tiles},
 	{posts + "04-fused-multiply-add/rounding", rounding},
+	{posts + "04-fused-multiply-add/drift", drift},
 	{posts + "06-spatial-hash/once", once},
 	{posts + "06-spatial-hash/sight", sight},
 	{posts + "06-spatial-hash/wrapped", wrapped},
@@ -577,6 +578,41 @@ func rounding(t theme) []*panel {
 	quoted("04-fused-multiply-add", fmt.Sprint(result))
 
 	return []*panel{twice, fused}
+}
+
+func drift(t theme) []*panel {
+	const (
+		post  = "04-fused-multiply-add"
+		scale = 0.004
+		pitch = 30.0
+		bar   = 16.0
+	)
+	calls := []struct {
+		label string
+		count int
+	}{
+		{"math.Sincos from Rotate", 20310},
+		{"math.Hypot from Length", 42920},
+		{"math.Atan2 from Angle", 11950},
+	}
+	fills := [][2]string{{t.coolSoft, t.cool}, {t.accentSoft, t.accent}, {t.leafSoft, t.leaf}}
+
+	p := newPanel(t, "math.Sincos, math.Hypot and math.Atan2 against geom")
+	widest := 0.0
+	for i, call := range calls {
+		text := spaced(call.count)
+		quoted(post, text)
+		y := float64(i) * pitch
+		width := float64(call.count) * scale
+		widest = max(widest, width)
+		p.polygon(geom.BoxFromMin(geom.Pt(0.0, y), geom.Sz(width, bar)).Polygon().Points, style{fill: fills[i][0], stroke: fills[i][1], width: 1.5})
+		p.canvas.text(geom.Pt(-10.0, y+bar/2), font{size: 11, anchor: "end"}, span{call.label, t.ink})
+		p.canvas.text(geom.Pt(width+8, y+bar/2), font{size: 11, anchor: "start"}, span{text, fills[i][1]})
+	}
+	p.canvas.cover(geom.Pt(widest+60, 0.0))
+	p.note = "calls of a million that give another last bit, on an Apple M3"
+
+	return []*panel{p}
 }
 
 func once(t theme) []*panel {

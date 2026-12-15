@@ -6,7 +6,12 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"testing"
 
 	geom "github.com/gravitton/geometry"
@@ -14,32 +19,111 @@ import (
 
 func main() {
 	fmt.Printf("%s/%s, %s\n", runtime.GOOS, runtime.GOARCH, runtime.Version())
+	sum()
+	instructions()
 	selfCross()
 	sweep()
+	rounding()
+	interpolation()
 	statements()
-	lerp()
 	trigonometry()
-	fmt.Println("what rounding costs:")
-	lerpCost()
-	rotateCost()
+	cost()
+}
+
+//go:noinline
+func dot(a, x, b, y float64) float64 {
+	return a*x + b*y
+}
+
+//go:noinline
+func dotRounded(a, x, b, y float64) float64 {
+	return float64(a*x) + float64(b*y)
+}
+
+func sum() {
+	fmt.Println("a*x + b*y of the vector (0.1, 0.3) with itself:")
+	fmt.Println("  a*x + b*y:                        ", dot(0.1, 0.1, 0.3, 0.3))
+	fmt.Println("  float64(a*x) + float64(b*y):      ", dotRounded(0.1, 0.1, 0.3, 0.3))
+	fmt.Printf("  bits of a*x + b*y:                 %#x\n", math.Float64bits(dot(0.1, 0.1, 0.3, 0.3)))
+	fmt.Printf("  bits of float64(a*x) + float64(b*y): %#x\n", math.Float64bits(dotRounded(0.1, 0.1, 0.3, 0.3)))
+}
+
+type target struct {
+	name    string
+	goarch  string
+	goamd64 string
+}
+
+var targets = []target{
+	{"arm64", "arm64", ""},
+	{"amd64 v1", "amd64", "v1"},
+	{"amd64 v3", "amd64", "v3"},
+}
+
+func instructions() {
+	for _, function := range []struct {
+		expression string
+		name       string
+	}{
+		{"a*x + b*y", "dot"},
+		{"a + (b-a)*t", "lerp"},
+	} {
+		fmt.Println("the instructions of", function.expression+":")
+		for _, t := range targets {
+			fmt.Printf("  %-9s %s\n", t.name, strings.Join(mnemonics(t.goarch, t.goamd64, function.name), " "))
+		}
+	}
+}
+
+func mnemonics(goarch, goamd64, function string) []string {
+	directory, err := os.MkdirTemp("", "fma")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(directory)
+
+	binary := filepath.Join(directory, "program")
+	build := exec.Command("go", "build", "-o", binary, ".")
+	build.Env = append(os.Environ(), "GOARCH="+goarch, "GOAMD64="+goamd64)
+	if output, err := build.CombinedOutput(); err != nil {
+		panic(string(output))
+	}
+
+	output, err := exec.Command("go", "tool", "objdump", "-s", `^main\.`+function+`$`, binary).Output()
+	if err != nil {
+		panic(err)
+	}
+
+	var result []string
+	for line := range strings.Lines(string(output)) {
+		fields := strings.Split(strings.TrimSpace(line), "\t")
+		if !strings.HasPrefix(fields[0], "main.go:") {
+			continue
+		}
+		instruction := strings.Fields(fields[len(fields)-1])[0]
+		if strings.Contains(instruction, "MUL") || strings.Contains(instruction, "ADD") || strings.Contains(instruction, "SUB") {
+			result = append(result, instruction)
+		}
+	}
+
+	return result
 }
 
 func selfCross() {
-	x, y := 13.5, 1.9
 	fmt.Println("the cross product of a vector with itself:")
-	fmt.Println("  x*y - y*x:                    ", plain(x, y, x, y))
-	fmt.Println("  float64(x*y) - float64(y*x):  ", rounded(x, y, x, y))
-	fmt.Println("  geom.Vec(x, y).Cross(same):   ", geom.Vec(x, y).Cross(geom.Vec(x, y)))
+	fmt.Println("  x*y - y*x:                    ", plain(13.5, 1.9))
+	fmt.Println("  float64(x*y) - float64(y*x):  ", rounded(13.5, 1.9))
+	fmt.Println("  geom.Vec(x, y).Cross(same):   ", geom.Vec(13.5, 1.9).Cross(geom.Vec(13.5, 1.9)))
 }
 
 //go:noinline
-func plain(ax, ay, bx, by float64) float64 {
-	return ax*by - ay*bx
+func plain(x, y float64) float64 {
+	return x*y - y*x
 }
 
 //go:noinline
-func rounded(ax, ay, bx, by float64) float64 {
-	return float64(ax*by) - float64(ay*bx)
+func rounded(x, y float64) float64 {
+	return float64(x*y) - float64(y*x)
 }
 
 func sweep() {
@@ -47,7 +131,7 @@ func sweep() {
 	for i := range 1_000_000 {
 		x := float64(float64(i%1000)*0.37) + 0.1
 		y := float64(float64(i/1000)*0.53) + 0.3
-		if plain(x, y, x, y) != 0 {
+		if plain(x, y) != 0 {
 			nonzero++
 		}
 	}
@@ -55,24 +139,30 @@ func sweep() {
 	fmt.Println("  x*y - y*x is not zero:", nonzero)
 }
 
-func statements() {
-	random := rand.New(rand.NewPCG(5, 6))
-	differs := 0
-	for range 1_000_000 {
-		a, b, t := random.Float64()*1000, random.Float64()*1000, random.Float64()
-		if geom.Lerp(a, b, t) != a+float64((b-a)*t) {
-			differs++
+func rounding() {
+	fmt.Println("the same sweep, every product rounded:")
+	nonzero := 0
+	for i := range 1_000_000 {
+		x := float64(float64(i%1000)*0.37) + 0.1
+		y := float64(float64(i/1000)*0.53) + 0.3
+		if rounded(x, y) != 0 {
+			nonzero++
 		}
 	}
-	fmt.Println("one million calls with inputs left unrounded, a + float64((b-a)*t) differs from geom.Lerp:", differs)
+	fmt.Println("  float64(x*y) - float64(y*x) is not zero:", nonzero)
 }
 
-func lerp() {
+//go:noinline
+func lerp(a, b, t float64) float64 {
+	return a + (b-a)*t
+}
+
+func interpolation() {
 	random := rand.New(rand.NewPCG(5, 6))
 	differs, shown := 0, false
 	for range 1_000_000 {
 		a, b, t := float64(random.Float64()*1000), float64(random.Float64()*1000), random.Float64()
-		library, written := geom.Lerp(a, b, t), plainLerp(a, b, t)
+		library, written := geom.Lerp(a, b, t), lerp(a, b, t)
 		if library == written {
 			continue
 		}
@@ -87,9 +177,26 @@ func lerp() {
 	fmt.Println("one million calls, a + (b-a)*t differs from geom.Lerp:", differs)
 }
 
-//go:noinline
-func plainLerp(a, b, t float64) float64 {
-	return a + (b-a)*t
+func statements() {
+	random := rand.New(rand.NewPCG(5, 6))
+	differs := 0
+	for range 1_000_000 {
+		a, b, t := random.Float64()*1000, random.Float64()*1000, random.Float64()
+		if geom.Lerp(a, b, t) != a+float64((b-a)*t) {
+			differs++
+		}
+	}
+	fmt.Println("one million calls with inputs left unrounded, a + float64((b-a)*t) differs from geom.Lerp:", differs)
+
+	random = rand.New(rand.NewPCG(5, 6))
+	differs = 0
+	for range 1_000_000 {
+		a, b, t := float64(random.Float64()*1000), float64(random.Float64()*1000), random.Float64()
+		if geom.Lerp(a, b, t) != a+float64((b-a)*t) {
+			differs++
+		}
+	}
+	fmt.Println("the same calls with the inputs rounded:", differs)
 }
 
 func trigonometry() {
@@ -127,34 +234,48 @@ var (
 	sinkVector geom.Vector[float64]
 )
 
-func lerpCost() {
+func cost() {
 	a, b, t := 839.510565690623, 553.9749730153114, 0.8931921076265523
-	for _, l := range []struct {
+	vector, angle := geom.Vec(13.5, 1.9), 0.8931921076265523
+	fmt.Println("what rounding costs, the median of", runs, "runs:")
+	for _, m := range []struct {
 		name string
-		lerp func(a, b, t float64) float64
-	}{{"a + (b-a)*t", plainLerp}, {"geom.Lerp", geom.Lerp[float64]}} {
-		result := testing.Benchmark(func(bench *testing.B) {
-			for bench.Loop() {
-				sink = l.lerp(a, b, t)
-			}
-		})
-		fmt.Printf("  %-12s %.2f ns\n", l.name, float64(result.T.Nanoseconds())/float64(result.N))
+		run  func()
+	}{
+		{"a + (b-a)*t, fused", func() {
+			sink = lerp(a, b, t)
+		}},
+		{"geom.Lerp, rounded", func() {
+			sink = geom.Lerp(a, b, t)
+		}},
+		{"a rotation through math.Sincos", func() {
+			sinkVector = mathRotate(vector, angle)
+		}},
+		{"geom.Vector.Rotate, rounded", func() {
+			sinkVector = vector.Rotate(angle)
+		}},
+	} {
+		time, allocs := median(m.run)
+		fmt.Printf("  %-32s %5.2f ns, %d allocations\n", m.name, time, allocs)
 	}
 }
 
-func rotateCost() {
-	vector, angle := geom.Vec(13.5, 1.9), 0.8931921076265523
-	for _, r := range []struct {
-		name   string
-		rotate func(vector geom.Vector[float64], angle float64) geom.Vector[float64]
-	}{{"math.Sincos", mathRotate}, {"geom.Rotate", geom.Vector[float64].Rotate}} {
+const runs = 5
+
+func median(run func()) (float64, int64) {
+	times, allocs := make([]float64, runs), int64(0)
+	for i := range times {
 		result := testing.Benchmark(func(bench *testing.B) {
 			for bench.Loop() {
-				sinkVector = r.rotate(vector, angle)
+				run()
 			}
 		})
-		fmt.Printf("  %-12s %.2f ns\n", r.name, float64(result.T.Nanoseconds())/float64(result.N))
+		times[i] = float64(result.T.Nanoseconds()) / float64(result.N)
+		allocs = max(allocs, result.AllocsPerOp())
 	}
+	slices.Sort(times)
+
+	return times[runs/2], allocs
 }
 
 //go:noinline
