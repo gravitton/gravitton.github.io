@@ -1,0 +1,12 @@
+{{- $html := "" -}}
+{{- range findRE `(?s)<pre.*?</pre>|<code.*?</code>|<script.*?</script>|<[^>]+>|[^<]+` . -}}
+  {{- $part := . -}}
+  {{- if not (hasPrefix $part "<") -}}
+    {{- $part = replaceRE `(\d) (\d{3}\b)` "${1} ${2}" $part -}}
+    {{- $part = replaceRE `(\d) (\d{3}\b)` "${1} ${2}" $part -}}
+    {{- $part = replaceRE `(\d) (\pL)` "${1} ${2}" $part -}}
+    {{- $part = replaceRE `(^|[\s(])(a|an|the|A|An|The) ` "${1}${2} " $part -}}
+  {{- end -}}
+  {{- $html = print $html $part -}}
+{{- end -}}
+{{- $html | safeHTML -}}
