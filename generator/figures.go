@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	geom "github.com/gravitton/geometry"
@@ -24,7 +25,9 @@ var figures = []figure{
 	{posts + "01-gravitton-libraries/seen", seen},
 	{posts + "01-gravitton-libraries/squares", squares},
 	{posts + "01-gravitton-libraries/layouts", layouts},
+	{posts + "02-generic-numbers/cast", cast},
 	{posts + "02-generic-numbers/inlining", inlining},
+	{posts + "02-generic-numbers/profile", profile},
 	{posts + "03-closed-boundaries/corners", corners},
 	{posts + "04-fused-multiply-add/rounding", rounding},
 	{posts + "06-spatial-hash/once", once},
@@ -253,6 +256,52 @@ func mapped(t theme, caption string, g *grid.Grid[tile]) *panel {
 	return p
 }
 
+func cast(t theme) []*panel {
+	const (
+		post   = "02-generic-numbers"
+		factor = 1.5
+	)
+	area := geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(10.0, 10.0))
+	start := geom.Pt(3.0, 4.0)
+	exact := start.Multiply(factor)
+	rounded := geom.Pt(math.Round(exact.X), math.Round(exact.Y))
+	tile, position := geom.Vec(3, 4).Multiply(factor), geom.Vec(3.0, 4.0).Multiply(factor)
+	if tile.Float().Point() != rounded || position.Point() != exact {
+		panic("diagrams: the tile is no longer rounded or the position no longer kept")
+	}
+	tries := []struct {
+		caption  string
+		tile     point
+		position point
+		note     string
+	}{
+		{"T(value)", geom.Pt(math.Trunc(exact.X), math.Trunc(exact.Y)), exact, "the tile drops its half"},
+		{"T(math.Round(value))", rounded, rounded, "the position loses its half"},
+		{"cast[T](value)", rounded, exact, "each keeps what its type holds"},
+	}
+
+	panels := make([]*panel, len(tries))
+	for i, try := range tries {
+		p := paper(t, try.caption, area)
+		p.pointer(geom.Pt(0.0, 0.0), start, t.muted)
+		p.line(start, exact, style{stroke: t.muted, width: 1.5, dashed: true})
+		p.box(geom.BoxFromCenter(try.tile, geom.SzU(0.8)), style{fill: t.coolSoft, stroke: t.cool, width: 2})
+		p.dot(try.position, t.accent)
+		p.named(start, angled(start), 0.5, -0.5)
+		p.text(try.tile.AddXY(0, 1.5), "middle", "tile "+angled(try.tile), t.cool)
+		p.text(try.position.AddXY(0, 2.5), "middle", "position "+angled(try.position), t.accent)
+		p.note = try.note
+		quoted(post, angled(try.tile), angled(try.position))
+		panels[i] = p
+	}
+
+	return panels
+}
+
+func angled(at point) string {
+	return fmt.Sprintf("⟨%g,%g⟩", at.X, at.Y)
+}
+
 func inlining(t theme) []*panel {
 	const (
 		post   = "02-generic-numbers"
@@ -293,6 +342,46 @@ func inlining(t theme) []*panel {
 		p.canvas.text(geom.Pt(limit+6, -18.0), font{size: 10, family: sans, anchor: "start"}, span{fmt.Sprintf("budget %d", budget), t.muted})
 		p.canvas.cover(geom.Pt(widest*scale+40, 0.0))
 		p.note = fmt.Sprintf("the float64 instantiations: %d of %d are over the budget and stay a call", over, len(labels))
+		panels = append(panels, p)
+	}
+
+	return panels
+}
+
+func profile(t theme) []*panel {
+	const (
+		post  = "02-generic-numbers"
+		scale = 50.0
+		pitch = 30.0
+		bar   = 16.0
+	)
+	labels := []string{"plain struct", "Vector, no profile", "Vector, default.pgo"}
+	fills := [][2]string{{t.coolSoft, t.cool}, {t.accentSoft, t.accent}, {t.leafSoft, t.leaf}}
+	calls := []struct {
+		caption string
+		times   []string
+	}{
+		{"v.Cross(w)", []string{"0.72", "1.17", "0.80"}},
+		{"v.Multiply(1.5)", []string{"0.75", "3.32", "0.73"}},
+	}
+
+	var panels []*panel
+	for _, call := range calls {
+		p := newPanel(t, call.caption)
+		for i, text := range call.times {
+			quoted(post, text)
+			nanoseconds, err := strconv.ParseFloat(text, 64)
+			if err != nil {
+				panic(fmt.Sprintf("diagrams: %v", err))
+			}
+			y := float64(i) * pitch
+			width := nanoseconds * scale
+			p.polygon(geom.BoxFromMin(geom.Pt(0.0, y), geom.Sz(width, bar)).Polygon().Points, style{fill: fills[i][0], stroke: fills[i][1], width: 1.5})
+			p.canvas.text(geom.Pt(-10.0, y+bar/2), font{size: 11, anchor: "end"}, span{labels[i], t.ink})
+			p.canvas.text(geom.Pt(width+8, y+bar/2), font{size: 11, anchor: "start"}, span{text + " ns", fills[i][1]})
+		}
+		p.canvas.cover(geom.Pt(3.32*scale+60, 0.0))
+		p.note = "ns a vector, median of five runs"
 		panels = append(panels, p)
 	}
 

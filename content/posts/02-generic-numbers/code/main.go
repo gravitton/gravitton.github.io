@@ -7,37 +7,17 @@ import (
 	"fmt"
 	"os"
 	"runtime/pprof"
+	"slices"
 	"testing"
 
 	geom "github.com/gravitton/geometry"
 )
 
-type vector struct {
-	X, Y float64
-}
-
-func (v vector) cross(w vector) float64 {
-	return float64(v.X*w.Y) - float64(v.Y*w.X)
-}
-
-func (v vector) multiply(factor float64) vector {
-	return vector{float64(v.X * factor), float64(v.Y * factor)}
-}
-
-func (v *vector) scale(factor float64) {
-	v.X = float64(v.X * factor)
-	v.Y = float64(v.Y * factor)
-}
-
-func (v *vector) add(w vector) {
-	v.X += w.X
-	v.Y += w.Y
-}
-
 var (
-	sinkFloat  float64
-	sinkVector geom.Vector[float64]
-	sinkPlain  vector
+	sinkFloat   float64
+	sinkVector  geom.Vector[float64]
+	sinkPlain   position
+	sinkMutable mutablePosition
 )
 
 func main() {
@@ -55,29 +35,58 @@ func main() {
 		defer pprof.StopCPUProfile()
 	}
 
+	story()
 	inlining()
+	rounding()
 
+	fmt.Printf("median of %d runs, over %d vectors:\n", runs, count)
 	for _, m := range []struct {
 		name  string
 		bench func(*testing.B)
 	}{
 		{"cross, plain struct", crossPlain},
 		{"cross, geom.Vector[float64]", crossGeneric},
+		{"multiply, geom.Vector[float64]", multiplyFloat},
+		{"add, plain struct", addPlain},
+		{"add, changed in place", addInPlace},
 		{"multiply, plain struct", multiplyPlain},
 		{"multiply, changed in place", multiplyInPlace},
-		{"multiply, geom.Vector[float64]", multiplyFloat},
+		{"normalize, plain struct", normalizePlain},
+		{"normalize, changed in place", normalizeInPlace},
 	} {
-		result := testing.Benchmark(m.bench)
-		fmt.Printf("%-32s %5.2f ns a vector\n", m.name, float64(result.T.Nanoseconds())/float64(result.N)/count)
+		fmt.Printf("  %-32s %5.2f ns a vector\n", m.name, median(m.bench))
 	}
 }
 
-const count = 1024
+const (
+	count = 1024
+	runs  = 5
+)
 
-func plainVectors() []vector {
-	vectors := make([]vector, count)
+func median(bench func(*testing.B)) float64 {
+	times := make([]float64, runs)
+	for i := range times {
+		result := testing.Benchmark(bench)
+		times[i] = float64(result.T.Nanoseconds()) / float64(result.N) / count
+	}
+	slices.Sort(times)
+
+	return times[runs/2]
+}
+
+func plainVectors() []position {
+	vectors := make([]position, count)
 	for i := range vectors {
-		vectors[i] = vector{float64(i%37) * 0.25, float64(i%41) * -0.5}
+		vectors[i] = position{float64(i%37) * 0.25, float64(i%41) * -0.5}
+	}
+
+	return vectors
+}
+
+func mutableVectors() []mutablePosition {
+	vectors := make([]mutablePosition, count)
+	for i, v := range plainVectors() {
+		vectors[i] = mutablePosition(v)
 	}
 
 	return vectors
@@ -114,30 +123,6 @@ func crossGeneric(bench *testing.B) {
 	}
 }
 
-func multiplyPlain(bench *testing.B) {
-	vectors := plainVectors()
-	for range bench.N {
-		sum := vector{}
-		for _, v := range vectors {
-			m := v.multiply(1.5)
-			sum = vector{sum.X + m.X, sum.Y + m.Y}
-		}
-		sinkPlain = sum
-	}
-}
-
-func multiplyInPlace(bench *testing.B) {
-	vectors := plainVectors()
-	for range bench.N {
-		sum := vector{}
-		for _, v := range vectors {
-			v.scale(1.5)
-			sum.add(v)
-		}
-		sinkPlain = sum
-	}
-}
-
 func multiplyFloat(bench *testing.B) {
 	vectors := geomVectors()
 	for range bench.N {
@@ -146,5 +131,73 @@ func multiplyFloat(bench *testing.B) {
 			sum = sum.Add(v.Multiply(1.5))
 		}
 		sinkVector = sum
+	}
+}
+
+func addPlain(bench *testing.B) {
+	vectors := plainVectors()
+	for range bench.N {
+		sum := position{}
+		for _, v := range vectors {
+			sum = sum.add(v)
+		}
+		sinkPlain = sum
+	}
+}
+
+func addInPlace(bench *testing.B) {
+	vectors := mutableVectors()
+	for range bench.N {
+		sum := mutablePosition{}
+		for _, v := range vectors {
+			sum.add(v)
+		}
+		sinkMutable = sum
+	}
+}
+
+func multiplyPlain(bench *testing.B) {
+	vectors := plainVectors()
+	for range bench.N {
+		sum := position{}
+		for _, v := range vectors {
+			sum = sum.add(v.multiply(1.5))
+		}
+		sinkPlain = sum
+	}
+}
+
+func multiplyInPlace(bench *testing.B) {
+	vectors := mutableVectors()
+	for range bench.N {
+		sum := mutablePosition{}
+		for _, v := range vectors {
+			v.multiply(1.5)
+			sum.add(v)
+		}
+		sinkMutable = sum
+	}
+}
+
+func normalizePlain(bench *testing.B) {
+	vectors := plainVectors()
+	for range bench.N {
+		sum := position{}
+		for _, v := range vectors {
+			sum = sum.add(v.normalize())
+		}
+		sinkPlain = sum
+	}
+}
+
+func normalizeInPlace(bench *testing.B) {
+	vectors := mutableVectors()
+	for range bench.N {
+		sum := mutablePosition{}
+		for _, v := range vectors {
+			v.normalize()
+			sum.add(v)
+		}
+		sinkMutable = sum
 	}
 }

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 )
@@ -59,4 +61,32 @@ func costsOf(architecture string) map[string]int {
 	}
 
 	return costs
+}
+
+func rounding() {
+	directory, err := os.MkdirTemp("", "rounding")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(directory)
+
+	path := filepath.Join(directory, "program")
+	build := exec.Command("go", "build", "-pgo=off", "-o", path, ".")
+	build.Env = append(os.Environ(), "GOARCH=arm64", "GOOS=linux")
+	if out, err := build.CombinedOutput(); err != nil {
+		panic(fmt.Errorf("go build for arm64: %w\n%s", err, out))
+	}
+
+	fmt.Println("rounding instructions in the arm64 bodies of Multiply:")
+	for _, shape := range []string{"float64", "int"} {
+		symbol := fmt.Sprintf(`Vector\[go.shape.%s\].Multiply$`, shape)
+		out, err := exec.Command("go", "tool", "objdump", "-s", symbol, path).CombinedOutput()
+		if err != nil {
+			panic(fmt.Errorf("go tool objdump: %w\n%s", err, out))
+		}
+		if len(out) == 0 {
+			panic(fmt.Errorf("go tool objdump: no symbol matches %s", symbol))
+		}
+		fmt.Printf("  %-8s %d FRINTA\n", shape, bytes.Count(out, []byte("FRINTA")))
+	}
 }
