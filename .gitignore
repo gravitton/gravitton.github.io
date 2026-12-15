@@ -1,6 +1,2 @@
 /public/
-/resources/
 .hugo_build.lock
-.idea/
-go.work
-go.work.sum
