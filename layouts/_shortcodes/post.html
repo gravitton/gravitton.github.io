@@ -1,7 +1,9 @@
-{{- $slug := .Get 0 -}}
+{{- $target := split (.Get 0) "#" -}}
+{{- $slug := index $target 0 -}}
+{{- $anchor := cond (gt (len $target) 1) (print "#" (index $target 1)) "" -}}
 {{- $text := .Get 1 -}}
 {{- $page := "" -}}
 {{- range where site.RegularPages "Section" "posts" -}}
-  {{- if eq .Params.slug $slug -}}{{- $page = . -}}{{- end -}}
+  {{- if eq .Slug $slug -}}{{- $page = . -}}{{- end -}}
 {{- end -}}
-{{- with $page -}}<a href="{{ .RelPermalink }}">{{ $text }}</a>{{- else -}}{{ $text }}{{- end -}}
+{{- with $page -}}<a href="{{ .RelPermalink }}{{ $anchor }}">{{ $text }}</a>{{- else -}}{{ $text }}{{- end -}}
