@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="121" viewBox="0 0 960 121" role="img">
+<g transform="translate(274.9 30.0)">
+<polygon points="-6.1,-18.0 6.1,-18.0 6.1,18.0 -6.1,18.0" fill="#2f4f27" stroke="#7cc46a" stroke-width="1.5" stroke-linejoin="round"/>
+<line x1="-156.0" y1="0.0" x2="156.0" y2="0.0" fill="none" stroke="#5a524b" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="-120.0" y1="-7.0" x2="-120.0" y2="7.0" fill="none" stroke="#a39a90" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="-60.0" y1="-7.0" x2="-60.0" y2="7.0" fill="none" stroke="#a39a90" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="0.0" y1="-7.0" x2="0.0" y2="7.0" fill="none" stroke="#a39a90" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="60.0" y1="-7.0" x2="60.0" y2="7.0" fill="none" stroke="#a39a90" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="120.0" y1="-7.0" x2="120.0" y2="7.0" fill="none" stroke="#a39a90" stroke-width="1.5" stroke-linecap="round"/>
+<circle cx="0.0" cy="0.0" r="4.5" fill="#221d19" stroke="#f0e9e2" stroke-width="1.5"/>
+<text x="0.0" y="38.2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" text-anchor="middle" fill="#f0e9e2">low</text>
+<circle cx="-60.0" cy="0.0" r="4.5" fill="#e8883a" stroke="none"/>
+<text x="-60.0" y="38.2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" text-anchor="middle" fill="#e8883a">TopLeft()</text>
+</g>
+<text x="274.9" y="90.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#a39a90">tolerance 1e-4</text>
+<text x="274.9" y="105.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" fill="#a39a90">green is within the tolerance of low; the next float32 is not</text>
+<g transform="translate(685.1 30.0)">
+<polygon points="-146.5,-18.0 146.5,-18.0 146.5,18.0 -146.5,18.0" fill="#2f4f27" stroke="#7cc46a" stroke-width="1.5" stroke-linejoin="round"/>
+<line x1="-156.0" y1="0.0" x2="156.0" y2="0.0" fill="none" stroke="#5a524b" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="-120.0" y1="-7.0" x2="-120.0" y2="7.0" fill="none" stroke="#a39a90" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="-60.0" y1="-7.0" x2="-60.0" y2="7.0" fill="none" stroke="#a39a90" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="0.0" y1="-7.0" x2="0.0" y2="7.0" fill="none" stroke="#a39a90" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="60.0" y1="-7.0" x2="60.0" y2="7.0" fill="none" stroke="#a39a90" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="120.0" y1="-7.0" x2="120.0" y2="7.0" fill="none" stroke="#a39a90" stroke-width="1.5" stroke-linecap="round"/>
+<circle cx="0.0" cy="0.0" r="4.5" fill="#221d19" stroke="#f0e9e2" stroke-width="1.5"/>
+<text x="0.0" y="38.2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" text-anchor="middle" fill="#f0e9e2">low</text>
+<circle cx="-60.0" cy="0.0" r="4.5" fill="#e8883a" stroke="none"/>
+<text x="-60.0" y="38.2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" text-anchor="middle" fill="#e8883a">TopLeft()</text>
+</g>
+<text x="685.1" y="90.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#a39a90">geom.EpsilonAt[float32](10000)</text>
+<text x="685.1" y="105.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" fill="#a39a90">green is within 2.4e-3 of low, two floats each side</text>
+</svg>

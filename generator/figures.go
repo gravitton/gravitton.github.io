@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"image"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -28,7 +29,10 @@ var figures = []figure{
 	{posts + "02-generic-numbers/cast", cast},
 	{posts + "02-generic-numbers/inlining", inlining},
 	{posts + "02-generic-numbers/profile", profile},
+	{posts + "03-closed-boundaries/rooms", rooms},
 	{posts + "03-closed-boundaries/corners", corners},
+	{posts + "03-closed-boundaries/far", far},
+	{posts + "03-closed-boundaries/tiles", tiles},
 	{posts + "04-fused-multiply-add/rounding", rounding},
 	{posts + "06-spatial-hash/once", once},
 	{posts + "06-spatial-hash/sight", sight},
@@ -388,6 +392,25 @@ func profile(t theme) []*panel {
 	return panels
 }
 
+func rooms(t theme) []*panel {
+	left := geom.Bx(geom.Pt(0.0, 2.0), geom.Pt(10.0, 8.0))
+	right := geom.Bx(geom.Pt(10.0, 2.0), geom.Pt(20.0, 8.0))
+	door := geom.Pt(10.0, 5.0)
+	if !left.Contains(door) || !right.Contains(door) {
+		panic("diagrams: the door is no longer in both rooms")
+	}
+
+	p := paper(t, "left.Contains(door), right.Contains(door)", geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(20.0, 10.0)))
+	p.box(left, style{fill: t.coolSoft, stroke: t.cool, width: 2})
+	p.box(right, style{fill: t.leafSoft, stroke: t.leaf, width: 2})
+	p.named(geom.Pt(5.0, 4.5), "left", 0, 0)
+	p.named(geom.Pt(15.0, 4.5), "right", 0, 0)
+	p.result(door, "door", 0.5, -0.6)
+	p.note = "the unit on the wall is in both rooms"
+
+	return []*panel{p}
+}
+
 func corners(t theme) []*panel {
 	const (
 		post      = "03-closed-boundaries"
@@ -429,6 +452,84 @@ func corners(t theme) []*panel {
 	quoted(post, "1e-14", "1e-6")
 
 	return []*panel{whole, close}
+}
+
+func far(t theme) []*panel {
+	const (
+		post  = "03-closed-boundaries"
+		base  = 10000
+		gap   = 60.0
+		reach = 2
+	)
+	quoted(post, "9.8e-4", "2.4e-3", "1e-4")
+	spacing := float64(math.Nextafter32(base, float32(math.Inf(1))) - base)
+	if fmt.Sprintf("%.1e", spacing) != "9.8e-04" || fmt.Sprintf("%.1e", geom.EpsilonAt[float32](base)) != "2.4e-03" {
+		panic("diagrams: the float32 values far from the origin are no longer 9.8e-4 apart or the tolerance 2.4e-3")
+	}
+	away := geom.Vec[float32](base, base)
+	low := geom.Pt[float32](851.43, 30.29).Add(away)
+	rectangle := geom.RectangleFromMinMax(low, geom.Pt[float32](1274.32, 989.16).Add(away))
+	drift := float64(rectangle.TopLeft().Y-low.Y) / spacing
+	if drift != -1 || !rectangle.Contains(low) {
+		panic("diagrams: the corner far from the origin is no longer one float below low and inside")
+	}
+	pixels := gap / spacing
+
+	line := func(caption string, tolerance float64, note string) *panel {
+		p := newPanel(t, caption)
+		half := tolerance * pixels
+		p.canvas.polygon([]point{geom.Pt(-half, -18.0), geom.Pt(half, -18.0), geom.Pt(half, 18.0), geom.Pt(-half, 18.0)}, style{fill: t.leafSoft, stroke: t.leaf, width: 1.5})
+		p.canvas.line(geom.Pt(-(reach+0.6)*gap, 0.0), geom.Pt((reach+0.6)*gap, 0.0), style{stroke: t.edge, width: 1.5})
+		for i := -reach; i <= reach; i++ {
+			p.canvas.line(geom.Pt(float64(i)*gap, -7.0), geom.Pt(float64(i)*gap, 7.0), style{stroke: t.muted, width: 1.5})
+		}
+		p.canvas.circle(geom.Pt(0.0, 0.0), 4.5, style{fill: t.cell, stroke: t.ink, width: 1.5})
+		p.canvas.text(geom.Pt(0.0, 34.0), font{size: 12}, span{"low", t.ink})
+		p.canvas.circle(geom.Pt(drift*gap, 0.0), 4.5, style{fill: t.accent})
+		p.canvas.text(geom.Pt(drift*gap, 34.0), font{size: 12}, span{"TopLeft()", t.accent})
+		p.note = note
+
+		return p
+	}
+
+	fixed := line("tolerance 1e-4", geom.Epsilon[float32](), "green is within the tolerance of low; the next float32 is not")
+	widened := line("geom.EpsilonAt[float32](10000)", geom.EpsilonAt[float32](base), "green is within 2.4e-3 of low, two floats each side")
+
+	return []*panel{fixed, widened}
+}
+
+func tiles(t theme) []*panel {
+	area := geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(10.0, 10.0))
+	rectangle := geom.RectangleFromMinMax(geom.Pt(2, 2), geom.Pt(8, 8))
+	pixels := rectangle.Rectangle()
+	corner := rectangle.BottomRight()
+	if !rectangle.Contains(corner) || image.Pt(corner.X, corner.Y).In(pixels) {
+		panic("diagrams: the corner no longer parts the tiles from the pixels")
+	}
+	lo, hi := geom.Pt(float64(pixels.Min.X), float64(pixels.Min.Y)), geom.Pt(float64(pixels.Max.X), float64(pixels.Max.Y))
+	at := geom.Pt(float64(corner.X), float64(corner.Y))
+
+	closed := paper(t, "tiles.Contains(geom.Pt(8, 8))", area)
+	closed.box(geom.Bx(lo, hi), style{fill: t.coolSoft, stroke: t.cool, width: 2})
+	for y := lo.Y; y <= hi.Y; y++ {
+		for x := lo.X; x <= hi.X; x++ {
+			closed.dot(geom.Pt(x, y), t.cool)
+		}
+	}
+	closed.result(at, "(8,8)", 0.5, 0.8)
+	closed.note = "seven points a side, the corner among them"
+
+	half := paper(t, "image.Pt(8, 8).In(pixels)", area)
+	for y := pixels.Min.Y; y < pixels.Max.Y; y++ {
+		for x := pixels.Min.X; x < pixels.Max.X; x++ {
+			half.box(geom.BoxFromMin(geom.Pt(float64(x), float64(y)), geom.SzU(1.0)), style{fill: t.leafSoft, stroke: t.leaf, width: 1})
+		}
+	}
+	half.box(geom.BoxFromMin(at, geom.SzU(1.0)), style{stroke: t.accent, width: 2, dashed: true})
+	half.result(at.AddXY(0.5, 0.5), "(8,8)", 0.8, 0.8)
+	half.note = "six pixels a side, the corner outside"
+
+	return []*panel{closed, half}
 }
 
 func rounding(t theme) []*panel {
