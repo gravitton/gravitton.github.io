@@ -1,0 +1,11 @@
+{{- $current := . -}}
+<nav class="filter" aria-label="Libraries">
+  <a href="{{ site.Home.RelPermalink }}"{{ if $current.IsHome }} aria-current="page"{{ end }}>all</a>
+  {{- range site.Params.libraries }}
+  {{- with site.GetPage (printf "/repository/%s" .name) }}
+  {{- if .Pages }}
+  <a href="{{ .RelPermalink }}"{{ if eq . $current }} aria-current="page"{{ end }}>{{ .Title }}</a>
+  {{- end }}
+  {{- end }}
+  {{- end }}
+</nav>

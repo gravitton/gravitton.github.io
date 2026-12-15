@@ -1,7 +1,14 @@
 baseURL = "https://gravitton.github.io/blog/"
 locale = "en"
 title = "Gravitton"
-disableKinds = ["taxonomy", "term"]
+disableKinds = ["taxonomy"]
+capitalizeListTitles = false
+
+[taxonomies]
+library = "repository"
+
+[permalinks.term]
+repository = "/libraries/:slug/"
 
 [params]
 description = "Notes on building small Go libraries and a 2D game engine."

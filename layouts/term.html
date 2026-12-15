@@ -1,0 +1,11 @@
+{{ define "main" }}
+<h1>{{ .Title }}</h1>
+<section class="intro">
+  {{- $name := .Title }}
+  {{- range where site.Params.libraries "name" $name }}
+  <p>{{ .summary }}. <a href="{{ site.Params.github }}/{{ .name }}#readme">gravitton/{{ .name }}</a></p>
+  {{- end }}
+</section>
+{{ partial "filter.html" . }}
+{{ partial "post-list.html" .Pages }}
+{{ end }}

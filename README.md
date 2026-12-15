@@ -31,6 +31,10 @@ and `keywords`, which go into the page's metadata. A post stays out of the publi
 says `draft: true` or its date is still to come; `hugo server` shows it anyway, through
 `config/development/hugo.toml`, marked as a draft.
 
+`repository` in the front matter names the library a post is about, or a list of them, by the name of its
+repository. The page links each to `/libraries/<name>/`, which lists the posts about that library, and the home
+page offers the same pages as a filter.
+
 Every post carries `lastmod` in its front matter: its own date until it is changed after it went out, then the
 day of the change, which the page shows beside the date as "updated" and the metadata carries as the modified
 time.

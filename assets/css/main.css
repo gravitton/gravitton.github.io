@@ -303,6 +303,24 @@ figcaption {
   margin-bottom: 0;
 }
 
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 24px;
+  font: 0.85rem/1.5 var(--mono);
+}
+
+.filter a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.filter a:hover,
+.filter a[aria-current] {
+  color: var(--accent);
+}
+
 article > header {
   margin-bottom: 40px;
 }
