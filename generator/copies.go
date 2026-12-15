@@ -16,7 +16,6 @@ type copied struct {
 
 var copies = []copied{
 	{posts + "05-collisions/shapes", "geometry", "shapes"},
-	{posts + "06-spatial-hash/queries", "spatial", "queries"},
 	{posts + "07-hex-line-of-sight/walk", "hexagon", "walk"},
 	{posts + "07-hex-line-of-sight/sight", "hexagon", "sight"},
 }

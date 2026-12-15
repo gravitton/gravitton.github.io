@@ -43,7 +43,9 @@ var figures = []figure{
 	{posts + "05-collisions/apart", apart},
 	{posts + "05-collisions/bounce", bounce},
 	{posts + "05-collisions/difference", difference},
+	{posts + "06-spatial-hash/cells", cells},
 	{posts + "06-spatial-hash/once", once},
+	{posts + "06-spatial-hash/flight", fastBullet},
 	{posts + "06-spatial-hash/sight", sight},
 	{posts + "06-spatial-hash/wrapped", wrapped},
 	{posts + "07-hex-line-of-sight/sweep", sweep},
@@ -882,16 +884,62 @@ var (
 	flight  = step.Multiply(8)
 )
 
+func cells(t theme) []*panel {
+	pairs := yardIndex().Pairs()
+	if len(pairs) != 2 || pairs[0] != (spatial.Pair[int]{A: 1, B: 2}) || pairs[1] != (spatial.Pair[int]{A: 4, B: 5}) {
+		panic(fmt.Sprintf("diagrams: the yard's Pairs are %v, not [{1 2} {4 5}]", pairs))
+	}
+	quoted("06-spatial-hash", "[{1 2} {4 5}]")
+
+	touching := map[int]bool{}
+	for _, pair := range pairs {
+		touching[pair.A], touching[pair.B] = true, true
+	}
+	view := geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(160.0, 96.0))
+	p := newPanel(t, "yard.Pairs()")
+	p.cell = yardScale
+	for _, c := range lattice(view, yardCell) {
+		fill := t.cell
+		if reaching(c) > 1 {
+			fill = t.shade
+		}
+		p.box(c, style{fill: fill, stroke: t.edge, width: 1})
+	}
+	for k, box := range yard {
+		s := style{stroke: t.muted, width: 1.5}
+		if touching[k+1] {
+			s = style{fill: t.accentSoft, stroke: t.accent, width: 2}
+		}
+		p.box(box, s)
+		p.canvas.text(p.scaled(box.Center()), font{size: 11}, span{fmt.Sprint(k + 1), t.ink})
+	}
+	p.note = "cells that hold two keys are shaded; only keys 1 and 2, 4 and 5 touch"
+
+	return []*panel{p}
+}
+
+func reaching(cell geom.Box[float64]) int {
+	count := 0
+	for _, box := range yard {
+		if cell.IntersectsBox(box) {
+			count++
+		}
+	}
+
+	return count
+}
+
 func once(t theme) []*panel {
-	const key = 8
-	query := geom.BoxFromMin(geom.Pt(84.0, 40.0), geom.Sz(40.0, 34.0))
+	const key = 2
+	query := geom.BoxFromMin(geom.Pt(30.0, 18.0), geom.Sz(24.0, 20.0))
 	if keys := yardIndex().QueryBox(query); len(keys) != 1 || keys[0] != key {
 		panic(fmt.Sprintf("diagrams: QueryBox(%s) returned %v, not key %d once", query, keys, key))
 	}
+	quoted("06-spatial-hash", "[2]")
 
-	stored := yard[key]
-	view := geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(192.0, 96.0))
-	p := newPanel(t, "QueryBox(query)")
+	stored := yard[key-1]
+	view := geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(160.0, 96.0))
+	p := newPanel(t, "yard.QueryBox(query)")
 	p.cell = yardScale
 
 	var shared []geom.Box[float64]
@@ -909,16 +957,68 @@ func once(t theme) []*panel {
 		panic(fmt.Sprintf("diagrams: the key shares %d cells with the query, not four", len(shared)))
 	}
 	for k, other := range yard {
-		if k != key {
+		if k != key-1 {
 			p.box(other, style{stroke: t.muted, width: 1.5})
 		}
 	}
 	p.box(stored, style{fill: t.accentSoft, stroke: t.accent, width: 2})
 	p.box(shared[0], style{fill: t.accent})
 	p.box(query, style{stroke: t.cool, width: 2.5, dashed: true})
-	p.note = "the key is in four of the cells the query covers, and is reported in the first"
+	p.note = "key 2 is in four of the cells the query covers, and is reported in the first"
 
 	return []*panel{p}
+}
+
+func fastBullet(t theme) []*panel {
+	const (
+		wall   = 1
+		bullet = 2
+	)
+	block := geom.Bx(geom.Pt(20.0, 0.0), geom.Pt(22.0, 10.0))
+	shot := geom.Circ(geom.Pt(0.0, 3.0), 0.5)
+	motion := geom.Vec(41.6, 6.4)
+	arrived := shot.Translate(motion)
+	whole := shot.Bounds().Union(arrived.Bounds())
+
+	lane := spatial.NewHash[int](yardCell)
+	lane.Set(wall, block)
+	lane.Set(bullet, shot.Bounds())
+	if pairs := lane.Pairs(); len(pairs) != 0 {
+		panic(fmt.Sprintf("diagrams: the box of the bullet where it is pairs with %v", pairs))
+	}
+	lane.Set(bullet, whole)
+	if pairs := lane.Pairs(); len(pairs) != 1 {
+		panic(fmt.Sprintf("diagrams: the box of the whole flight pairs with %v, not the wall", pairs))
+	}
+	quoted("06-spatial-hash", "[{1 2}]")
+
+	view := geom.Bx(geom.Pt(-4.0, -3.0), geom.Pt(60.0, 21.0))
+	drawn := func(caption, note string, reach geom.Box[float64]) *panel {
+		p := newPanel(t, caption)
+		p.cell = laneScale
+		p.clip(geom.Bx(p.scaled(view.Min), p.scaled(view.Max)))
+		for _, c := range lattice(view, yardCell) {
+			p.box(c, style{fill: t.cell, stroke: t.edge, width: 1})
+		}
+		p.box(reach, style{fill: t.accentSoft, stroke: t.accent, width: 2, dashed: true})
+		p.box(block, style{fill: t.coolSoft, stroke: t.cool, width: 2})
+		p.text(block.Center().AddXY(0, 8), "middle", "wall", t.cool)
+		p.note = note
+
+		return p
+	}
+
+	where := drawn("lane.Pairs()", "the box where the bullet starts: no pairs", shot.Bounds())
+	where.dot(shot.Center, t.accent)
+	where.text(shot.Center.AddXY(0, 3), "middle", "bullet", t.accent)
+	flown := drawn("lane.Pairs()", "the box of its whole flight: pairs with the wall", whole)
+	flown.line(shot.Center, arrived.Center, style{stroke: t.muted, width: 1.5, dashed: true})
+	flown.dot(shot.Center, t.accent)
+	flown.dot(arrived.Center, t.accent)
+	flown.text(shot.Center.AddXY(0, 3), "middle", "start", t.accent)
+	flown.text(arrived.Center.AddXY(0, 3), "middle", "end", t.accent)
+
+	return []*panel{where, flown}
 }
 
 func sight(t theme) []*panel {

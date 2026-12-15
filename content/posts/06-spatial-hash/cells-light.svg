@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="279" viewBox="0 0 960 279" role="img">
+<g transform="translate(300.0 12.0)">
+<polygon points="0.0,0.0 72.0,0.0 72.0,72.0 0.0,72.0" fill="#e6e0d9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="72.0,0.0 144.0,0.0 144.0,72.0 72.0,72.0" fill="#e6e0d9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="144.0,0.0 216.0,0.0 216.0,72.0 144.0,72.0" fill="#fdfbf9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="216.0,0.0 288.0,0.0 288.0,72.0 216.0,72.0" fill="#e6e0d9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="288.0,0.0 360.0,0.0 360.0,72.0 288.0,72.0" fill="#fdfbf9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="0.0,72.0 72.0,72.0 72.0,144.0 0.0,144.0" fill="#e6e0d9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="72.0,72.0 144.0,72.0 144.0,144.0 72.0,144.0" fill="#e6e0d9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="144.0,72.0 216.0,72.0 216.0,144.0 144.0,144.0" fill="#fdfbf9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="216.0,72.0 288.0,72.0 288.0,144.0 216.0,144.0" fill="#e6e0d9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="288.0,72.0 360.0,72.0 360.0,144.0 288.0,144.0" fill="#fdfbf9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="0.0,144.0 72.0,144.0 72.0,216.0 0.0,216.0" fill="#fdfbf9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="72.0,144.0 144.0,144.0 144.0,216.0 72.0,216.0" fill="#fdfbf9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="144.0,144.0 216.0,144.0 216.0,216.0 144.0,216.0" fill="#fdfbf9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="216.0,144.0 288.0,144.0 288.0,216.0 216.0,216.0" fill="#fdfbf9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="288.0,144.0 360.0,144.0 360.0,216.0 288.0,216.0" fill="#fdfbf9" stroke="#cfc7be" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="18.0,18.0 63.0,18.0 63.0,54.0 18.0,54.0" fill="#f9dcc0" stroke="#e8883a" stroke-width="2" stroke-linejoin="round"/>
+<text x="40.5" y="39.9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#1c1713">1</text>
+<polygon points="54.0,36.0 99.0,36.0 99.0,81.0 54.0,81.0" fill="#f9dcc0" stroke="#e8883a" stroke-width="2" stroke-linejoin="round"/>
+<text x="76.5" y="62.4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#1c1713">2</text>
+<polygon points="135.0,22.5 171.0,22.5 171.0,54.0 135.0,54.0" fill="none" stroke="#8a8178" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="153.0" y="42.1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#1c1713">3</text>
+<polygon points="225.0,27.0 279.0,27.0 279.0,81.0 225.0,81.0" fill="#f9dcc0" stroke="#e8883a" stroke-width="2" stroke-linejoin="round"/>
+<text x="252.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#1c1713">4</text>
+<polygon points="252.0,67.5 297.0,67.5 297.0,117.0 252.0,117.0" fill="#f9dcc0" stroke="#e8883a" stroke-width="2" stroke-linejoin="round"/>
+<text x="274.5" y="96.1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#1c1713">5</text>
+<polygon points="45.0,135.0 103.5,135.0 103.5,180.0 45.0,180.0" fill="none" stroke="#8a8178" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="74.2" y="161.3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#1c1713">6</text>
+</g>
+<text x="480.0" y="248.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" fill="#8a8178">yard.Pairs()</text>
+<text x="480.0" y="263.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" fill="#8a8178">cells that hold two keys are shaded; only keys 1 and 2, 4 and 5 touch</text>
+</svg>
