@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"testing"
 
@@ -11,30 +12,69 @@ import (
 )
 
 func main() {
+	simple()
+	slow()
 	tunnel()
+	forms()
 	resting()
 	overlap()
+	apart()
 	bounce()
+	swept()
 	interfaces()
 	cost()
 }
 
 var (
 	wall   = geom.Bx(geom.Pt(20.0, 0.0), geom.Pt(22.0, 10.0))
-	bullet = geom.Circ(geom.Pt(0.0, 5.0), 0.5)
-	flight = geom.Vec(40.0, 0.0)
+	bullet = geom.Circ(geom.Pt(0.0, 3.0), 0.5)
+	step   = geom.Vec(5.2, 0.8)
+	flight = step.Multiply(8)
 
 	floor = geom.Bx(geom.Pt(1.0, 6.0), geom.Pt(9.0, 8.0))
 	ball  = geom.Circ(geom.Pt(4.0, 5.0), 1.5)
 )
 
+func simple() {
+	player := geom.Circ(geom.Pt(4.0, 5.0), 2.0)
+	coin := geom.Circ(geom.Pt(7.0, 5.0), 1.5)
+	fmt.Println("a player and a coin, two circles:")
+	fmt.Println("  their centers apart:", player.Center.DistanceTo(coin.Center), "their radii together:", player.Radius+coin.Radius)
+	fmt.Println("  by hand, the distance against the radii:", player.Center.DistanceTo(coin.Center) <= player.Radius+coin.Radius)
+	fmt.Println("  IntersectsCircle:", player.IntersectsCircle(coin))
+}
+
+func slow() {
+	landed := bullet.Translate(step.Multiply(4))
+	contact, ok := landed.CollideBox(wall)
+	out := landed.Translate(contact.Separation())
+	fmt.Println("the bullet flying", step, "a frame, four frames on:")
+	fmt.Println("  its center:", landed.Center, "intersects the wall:", landed.IntersectsBox(wall), "inside it:", wall.ContainsCircle(landed))
+	fmt.Printf("  Collide: %t, normal %v, depth %.1f, %d points, the first %v\n", ok, contact.Normal, contact.Depth, contact.Points.Count, contact.Points.Items[0])
+	fmt.Println("  Separation:", contact.Separation(), "moved out, its center:", out.Center)
+}
+
 func tunnel() {
-	fmt.Println("a bullet of radius 0.5 flying 40 units a frame through a wall 2 units thick:")
+	fmt.Println("the same bullet flying", flight, "a frame through a wall 2 units thick:")
 	fmt.Println("  intersects the wall before the frame:", bullet.IntersectsBox(wall))
 	fmt.Println("  intersects the wall after the frame: ", bullet.Translate(flight).IntersectsBox(wall))
 	hit, ok := geom.Sweep[float64](bullet, flight, wall)
 	fmt.Printf("  Sweep: %t, touches at %v, normal %v, fraction %.3f of the frame\n", ok, hit.Point, hit.Normal, hit.Fraction)
 	fmt.Println("  the bullet stops at:", bullet.Translate(flight.Multiply(hit.Fraction)).Center)
+	slow, _ := geom.Sweep[float64](bullet, step.Multiply(4), wall)
+	fmt.Println("  the slow bullet swept over its four frames touches at:", slow.Point)
+}
+
+func forms() {
+	landed := bullet.Translate(step.Multiply(4))
+	contact, _ := landed.CollideBox(wall)
+	ray := geom.Ry(bullet.Center, flight)
+	hit, ok := ray.HitBox(wall)
+	fmt.Println("each question as a method and as a function:")
+	fmt.Println("  Intersects agrees with IntersectsBox:", geom.Intersects[float64](landed, wall) == landed.IntersectsBox(wall))
+	fmt.Println("  Collide agrees with CollideBox:", must(geom.Collide[float64](landed, wall)).Equal(contact))
+	fmt.Printf("  the flight as a ray, HitBox: %t, at %v\n", ok, hit.Point)
+	fmt.Println("  Raycast agrees with HitBox:", must(geom.Raycast(ray, wall)).Equal(hit))
 }
 
 func resting() {
@@ -57,6 +97,36 @@ func overlap() {
 	crate := geom.RectangleFromCenter(geom.Pt(5.0, 5.0), geom.Sz(3.0, 2.5))
 	contact, _ = crate.CollideBox(floor)
 	fmt.Printf("a crate lying flat on the floor: %d contact points, %v and %v\n", contact.Points.Count, contact.Points.Items[0], contact.Points.Items[1])
+}
+
+func apart() {
+	turret := geom.RegularPolygonWithOrientation(geom.Pt(2.5, 5.0), geom.SzU(1.8), 5, geom.OrientationPointyTop)
+	target := geom.Cap(geom.Pt(7.0, 2.0), geom.Pt(8.0, 7.0), 1.0)
+	on, at := geom.Nearest[float64](turret, target)
+	_, touching := geom.Collide[float64](turret, target)
+	fmt.Println("a turret and a target that do not touch:")
+	fmt.Println("  Intersects:", geom.Intersects[float64](turret, target), "Collide:", touching)
+	fmt.Printf("  Distance: %.2f\n", geom.Distance[float64](turret, target))
+	fmt.Printf("  Nearest: (%.2f,%.2f) on the turret, (%.2f,%.2f) on the target\n", on.X, on.Y, at.X, at.Y)
+}
+
+func swept() {
+	enemy := geom.Cap(geom.Pt(2.0, 3.0), geom.Pt(2.0, 6.0), 1.0)
+	crate := geom.Rect(geom.Pt(11.0, 4.5), geom.Sz(3.0, 3.0), 0.5)
+	motion := geom.Vec(10.0, 1.0)
+	hit, ok := geom.Sweep[float64](enemy, motion, crate)
+	fmt.Println("a capsule swept into a turned rectangle:")
+	fmt.Printf("  Sweep: %t, touches at %v, normal %v, fraction %.2f of the motion\n", ok, hit.Point, hit.Normal, hit.Fraction)
+
+	const directions = 720
+	var difference []geom.Point[float64]
+	for i := range directions {
+		angle := 2 * math.Pi * float64(i) / directions
+		direction := geom.Vec(math.Cos(angle), math.Sin(angle))
+		difference = append(difference, geom.Pt(0.0, 0.0).Add(crate.Support(direction).Subtract(enemy.Support(direction.Negate()))))
+	}
+	cast, ok := geom.Ry(geom.Pt(0.0, 0.0), motion).HitPolygon(geom.Pol(difference))
+	fmt.Printf("  the motion as a ray from the origin against their difference: %t, fraction %.2f\n", ok, cast.Fraction)
 }
 
 func bounce() {
@@ -107,7 +177,7 @@ func cost() {
 		{"ball.CollideBox(floor)", func() {
 			sinkContact, sinkBool = ball.CollideBox(floor)
 		}},
-		{"geom.Collide(ball, floor)", func() {
+		{"geom.Collide[float64](ball, floor)", func() {
 			sinkContact, sinkBool = geom.Collide[float64](ball, floor)
 		}},
 		{"geom.Sweep(bullet, flight, wall)", func() {
@@ -120,7 +190,7 @@ func cost() {
 			sinkHit, sinkBool = geom.Raycast[float64](ray, mirror)
 		}},
 	} {
-		fmt.Printf("  %-34s %6.1f ns, %g allocations\n", m.name, median(m.run), testing.AllocsPerRun(100, m.run))
+		fmt.Printf("  %-34s %7.2f ns, %g allocations\n", m.name, median(m.run), testing.AllocsPerRun(100, m.run))
 	}
 }
 

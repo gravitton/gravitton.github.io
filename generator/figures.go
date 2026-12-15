@@ -35,6 +35,14 @@ var figures = []figure{
 	{posts + "03-closed-boundaries/tiles", tiles},
 	{posts + "04-fused-multiply-add/rounding", rounding},
 	{posts + "04-fused-multiply-add/drift", drift},
+	{posts + "05-collisions/pickup", pickup},
+	{posts + "05-collisions/pushed", pushed},
+	{posts + "05-collisions/tunnelling", tunnelling},
+	{posts + "05-collisions/resting", resting},
+	{posts + "05-collisions/contacts", contacts},
+	{posts + "05-collisions/apart", apart},
+	{posts + "05-collisions/bounce", bounce},
+	{posts + "05-collisions/difference", difference},
 	{posts + "06-spatial-hash/once", once},
 	{posts + "06-spatial-hash/sight", sight},
 	{posts + "06-spatial-hash/wrapped", wrapped},
@@ -614,6 +622,265 @@ func drift(t theme) []*panel {
 
 	return []*panel{p}
 }
+
+func pickup(t theme) []*panel {
+	const post = "05-collisions"
+	player := geom.Circ(geom.Pt(4.0, 5.0), 2.0)
+	coin := geom.Circ(geom.Pt(7.0, 5.0), 1.5)
+	apart := player.Center.DistanceTo(coin.Center)
+	reach := player.Radius + coin.Radius
+	if !player.IntersectsCircle(coin) {
+		panic("diagrams: the player no longer reaches the coin")
+	}
+
+	p := paper(t, "player.IntersectsCircle(coin)", geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(10.0, 10.0)))
+	p.disc(player, style{fill: t.accentSoft, stroke: t.accent, width: 2})
+	p.disc(coin, style{fill: t.coolSoft, stroke: t.cool, width: 2})
+	p.line(player.Center, coin.Center, style{stroke: t.ink, width: 1.5})
+	p.dot(player.Center, t.ink)
+	p.dot(coin.Center, t.ink)
+	p.named(player.Center, "player", 0, -2.6)
+	p.named(coin.Center, "coin", 0, -2.1)
+	p.note = fmt.Sprintf("centers %g apart, radii %g together", apart, reach)
+	quoted(post, fmt.Sprintf("%g apart", apart), fmt.Sprintf("add up to %g", reach))
+
+	return []*panel{p}
+}
+
+func pushed(t theme) []*panel {
+	const (
+		post   = "05-collisions"
+		frames = 4
+	)
+	landed := bullet.Translate(step.Multiply(frames))
+	contact, ok := landed.CollideBox(wall)
+	if !ok || !wall.ContainsCircle(landed) {
+		panic("diagrams: the slow bullet no longer lands inside the wall")
+	}
+	out := landed.Translate(contact.Separation())
+	mark := contact.Points.Items[0]
+
+	p := paper(t, "landed.CollideBox(wall)", range45)
+	p.note = "four frames on the bullet is inside the wall, and the contact brings it back to the surface"
+	p.box(wall, style{fill: t.coolSoft, stroke: t.cool, width: 2})
+	p.line(bullet.Center, landed.Center, style{stroke: t.muted, width: 2, dashed: true})
+	for frame := range frames {
+		p.disc(bullet.Translate(step.Multiply(float64(frame))), style{fill: t.cell, stroke: t.muted, width: 2})
+	}
+	p.disc(landed, style{fill: t.cell, stroke: t.ink, width: 1.5, dashed: true})
+	p.disc(out, style{fill: t.accentSoft, stroke: t.accent, width: 2})
+	p.pointer(mark, mark.Add(contact.Normal.Multiply(2.5)), t.leaf)
+	p.dot(mark, t.accent)
+	p.named(bullet.Center, "start", 0.2, 1.4)
+	p.named(landed.Center, "landed", 1.6, 0)
+	p.text(out.Center.AddXY(0, 1.6), "end", fmt.Sprintf("mark at %s", brief(mark)), t.accent)
+	p.text(mark.Add(contact.Normal.Multiply(0.5)).AddXY(0, -2.2), "end", fmt.Sprintf("Normal, Depth %.1f", contact.Depth), t.leaf)
+	quoted(post, fmt.Sprintf("contact.Depth  // %.1f", contact.Depth), brief(mark))
+
+	return []*panel{p}
+}
+
+func tunnelling(t theme) []*panel {
+	const post = "05-collisions"
+	end := bullet.Translate(flight)
+	hit, ok := geom.Sweep[float64](bullet, flight, wall)
+	if !ok || bullet.IntersectsBox(wall) || end.IntersectsBox(wall) {
+		panic("diagrams: the fast bullet no longer tunnels through the wall")
+	}
+	stopped := bullet.Translate(flight.Multiply(hit.Fraction))
+
+	p := paper(t, "Sweep(bullet, flight, wall)", range45)
+	p.note = fmt.Sprintf("IntersectsBox is %t at the start of the frame and %t at its end", bullet.IntersectsBox(wall), end.IntersectsBox(wall))
+	p.box(wall, style{fill: t.coolSoft, stroke: t.cool, width: 2})
+	p.line(bullet.Center, end.Center, style{stroke: t.muted, width: 2, dashed: true})
+	p.disc(bullet, style{fill: t.cell, stroke: t.muted, width: 2})
+	p.disc(end, style{fill: t.cell, stroke: t.muted, width: 2})
+	p.disc(stopped, style{fill: t.accentSoft, stroke: t.accent, width: 2})
+	p.pointer(hit.Point, hit.Point.Add(hit.Normal.Multiply(2.5)), t.leaf)
+	p.dot(hit.Point, t.accent)
+	p.named(bullet.Center, "start", 0.2, 1.4)
+	p.named(end.Center, "end", -0.2, -1.2)
+	p.text(stopped.Center.AddXY(0, 1.6), "end", fmt.Sprintf("hit at %s, Fraction %.2f", brief(hit.Point), hit.Fraction), t.accent)
+	p.text(hit.Point.Add(hit.Normal.Multiply(1.6)).AddXY(0, -1.0), "end", "Normal", t.leaf)
+	quoted(post, brief(hit.Point), fmt.Sprintf("%.2f of the way", hit.Fraction))
+
+	return []*panel{p}
+}
+
+func resting(t theme) []*panel {
+	const post = "05-collisions"
+	floor := geom.Bx(geom.Pt(1.0, 6.0), geom.Pt(9.0, 8.0))
+	ball := geom.Circ(geom.Pt(4.0, 4.5), 1.5)
+	contact, ok := ball.CollideBox(floor)
+	if !ok {
+		panic("diagrams: the resting ball is no longer a contact")
+	}
+	at := contact.Points.Items[0]
+
+	p := paper(t, "ball.CollideBox(floor)", geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(10.0, 10.0)))
+	p.box(floor, style{fill: t.coolSoft, stroke: t.cool, width: 2})
+	p.disc(ball, style{fill: t.accentSoft, stroke: t.accent, width: 2})
+	p.pointer(at, at.Add(contact.Normal.Multiply(2)), t.leaf)
+	p.dot(at, t.accent)
+	p.text(at.Add(contact.Normal.Multiply(1)).AddXY(0.4, 0), "start", "Normal", t.leaf)
+	p.text(at.AddXY(0, 2.8), "middle", fmt.Sprintf("Depth %g", contact.Depth), t.accent)
+	p.note = "a touch: the ball and the floor share one point"
+	quoted(post, fmt.Sprintf("depth %g", contact.Depth))
+
+	return []*panel{p}
+}
+
+func contacts(t theme) []*panel {
+	area := geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(10.0, 10.0))
+	floor := geom.Bx(geom.Pt(1.0, 6.0), geom.Pt(9.0, 8.0))
+	ball := geom.Circ(geom.Pt(4.0, 5.0), 1.5)
+	crate := geom.RectangleFromCenter(geom.Pt(5.0, 5.0), geom.Sz(3.0, 2.5))
+
+	collide := func(caption string, shape geom.Shape[float64], contact geom.Contact[float64], moved geom.Shape[float64]) *panel {
+		p := paper(t, caption, area)
+		p.box(floor, style{fill: t.coolSoft, stroke: t.cool, width: 2})
+		p.area(hull(shape.Support), style{fill: t.accentSoft, stroke: t.accent, width: 2})
+		p.area(hull(moved.Support), style{stroke: t.accent, width: 1.5, dashed: true})
+		for at := range contact.Points.All() {
+			p.pointer(at, at.Add(contact.Normal.Multiply(2)), t.leaf)
+			p.dot(at, t.ink)
+		}
+		p.note = fmt.Sprintf("%d of contact.Points, and the outline it is moved out to", contact.Points.Count)
+
+		return p
+	}
+
+	round, _ := ball.CollideBox(floor)
+	flat, _ := crate.CollideBox(floor)
+
+	return []*panel{
+		collide("ball.CollideBox(floor)", ball, round, ball.Translate(round.Separation())),
+		collide("crate.CollideBox(floor)", crate, flat, crate.Translate(flat.Separation())),
+	}
+}
+
+func apart(t theme) []*panel {
+	const post = "05-collisions"
+	turret := geom.RegularPolygonWithOrientation(geom.Pt(2.5, 5.0), geom.SzU(1.8), 5, geom.OrientationPointyTop)
+	target := geom.Cap(geom.Pt(7.0, 2.0), geom.Pt(8.0, 7.0), 1.0)
+	on, at := geom.Nearest[float64](turret, target)
+	distance := fmt.Sprintf("%.2f", geom.Distance[float64](turret, target))
+
+	p := paper(t, "Nearest(turret, target)", geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(10.0, 10.0)))
+	p.area(hull(turret.Support), style{fill: t.accentSoft, stroke: t.accent, width: 2})
+	p.area(hull(target.Support), style{fill: t.coolSoft, stroke: t.cool, width: 2})
+	p.line(on, at, style{stroke: t.leaf, width: 2, dashed: true})
+	p.dot(on, t.leaf)
+	p.dot(at, t.leaf)
+	p.text(on.Lerp(at, 0.5).AddXY(0, -0.7), "middle", distance, t.leaf)
+	p.named(geom.Pt(2.5, 8.0), "turret", 0, 0)
+	p.named(geom.Pt(8.0, 9.2), "target", 0, 0)
+	p.note = "the nearest points of the two, and the Distance between them"
+	quoted(post, distance)
+
+	return []*panel{p}
+}
+
+func bounce(t theme) []*panel {
+	mirror := geom.Rect(geom.Pt(10.0, 5.0), geom.Sz(2.0, 6.0), 0.35)
+	ray := geom.Ry(geom.Pt(1.0, 7.0), geom.Vec(3.0, -1.0))
+	hit, ok := ray.HitRectangle(mirror)
+	if !ok {
+		panic("diagrams: the laser no longer hits the mirror")
+	}
+	bounced := hit.Point.Add(ray.Vector.Reflect(hit.Normal).Resize(4))
+
+	p := paper(t, "ray.HitRectangle(mirror)", geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(15.0, 10.0)))
+	p.area(hull(mirror.Support), style{fill: t.coolSoft, stroke: t.cool, width: 2})
+	p.pointer(ray.Origin, hit.Point, t.accent)
+	p.line(hit.Point, bounced, style{stroke: t.accent, width: 1.5, dashed: true})
+	p.pointer(hit.Point, hit.Point.Add(hit.Normal.Multiply(2)), t.leaf)
+	p.dot(hit.Point, t.accent)
+	p.dot(ray.Origin, t.ink)
+	p.named(ray.Origin, "laser", 0, 0.8)
+	p.named(geom.Pt(12.0, 8.6), "mirror", 0, 0)
+	p.text(hit.Point.Add(hit.Normal.Multiply(2)).AddXY(-0.3, 0.2), "end", "Normal", t.leaf)
+	p.text(bounced.AddXY(0, -0.6), "middle", "Reflect", t.accent)
+	p.note = "the hit, the normal of the edge that was hit, and the bounce"
+
+	return []*panel{p}
+}
+
+func difference(t theme) []*panel {
+	const post = "05-collisions"
+	area := geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(15.0, 10.0))
+	enemy := geom.Cap(geom.Pt(2.0, 3.0), geom.Pt(2.0, 6.0), 1.0)
+	crate := geom.Rect(geom.Pt(11.0, 4.5), geom.Sz(3.0, 3.0), 0.5)
+	motion := geom.Vec(10.0, 1.0)
+	hit, ok := geom.Sweep[float64](enemy, motion, crate)
+	if !ok {
+		panic("diagrams: the enemy no longer sweeps into the crate")
+	}
+	middle := geom.Pt(2.0, 4.5)
+	stopped := enemy.Translate(motion.Multiply(hit.Fraction))
+
+	sweep := paper(t, "Sweep(enemy, motion, crate)", area)
+	sweep.area(hull(crate.Support), style{fill: t.coolSoft, stroke: t.cool, width: 2})
+	sweep.area(hull(enemy.Translate(motion).Support), style{stroke: t.muted, width: 1.5, dashed: true})
+	sweep.area(hull(enemy.Support), style{fill: t.cell, stroke: t.muted, width: 2})
+	sweep.area(hull(stopped.Support), style{fill: t.accentSoft, stroke: t.accent, width: 2})
+	sweep.pointer(middle, middle.Add(motion), t.muted)
+	sweep.dot(hit.Point, t.accent)
+	sweep.named(geom.Pt(2.0, 8.0), "enemy", 0, 0)
+	sweep.named(geom.Pt(11.0, 1.4), "crate", 0, 0)
+	sweep.text(middle.Add(motion.Multiply(hit.Fraction)).AddXY(0, 3.5), "middle", fmt.Sprintf("Fraction %.2f", hit.Fraction), t.accent)
+	sweep.note = "what the game asks: where does the enemy first touch the crate?"
+
+	origin := geom.Pt(1.0, 5.0)
+	outline := hull(func(direction geom.Vector[float64]) point {
+		return origin.Add(crate.Support(direction).Subtract(enemy.Support(direction.Negate())))
+	})
+	cast, ok := geom.Ry(origin, motion).HitPolygon(geom.Pol(outline))
+	if !ok || math.Abs(cast.Fraction-hit.Fraction) > 0.005 {
+		panic("diagrams: the ray against the difference no longer agrees with the sweep")
+	}
+
+	ray := paper(t, "ray.HitPolygon(difference)", area)
+	ray.area(outline, style{fill: t.leafSoft, stroke: t.leaf, width: 2})
+	shift := origin.Subtract(middle)
+	ray.area(hull(crate.Translate(shift).Support), style{stroke: t.cool, width: 1.5, dashed: true})
+	for _, corner := range crate.Polygon().Points {
+		ray.area(hull(enemy.Translate(shift.Add(corner.Subtract(middle))).Support), style{stroke: t.muted, width: 1, dashed: true})
+	}
+	ray.pointer(origin, origin.Add(motion), t.muted)
+	ray.ring(origin, t.ink)
+	ray.dot(cast.Point, t.accent)
+	ray.named(origin, "origin", 0.2, 1.2)
+	ray.named(geom.Pt(10.5, 8.2), "crate − enemy", 0, 0)
+	ray.text(cast.Point.AddXY(-0.4, -1.0), "end", fmt.Sprintf("Fraction %.2f", cast.Fraction), t.accent)
+	ray.note = "how it is answered: the crate grown by the enemy, and the motion as a ray"
+	quoted(post, fmt.Sprintf("%.2f of the way", hit.Fraction))
+
+	return []*panel{sweep, ray}
+}
+
+func hull(support func(geom.Vector[float64]) point) []point {
+	const directions = 720
+	points := make([]point, directions)
+	for i := range points {
+		angle := 2 * math.Pi * float64(i) / directions
+		points[i] = support(geom.Vec(math.Cos(angle), math.Sin(angle)))
+	}
+
+	return points
+}
+
+func brief(at point) string {
+	return fmt.Sprintf("(%g,%g)", at.X, at.Y)
+}
+
+var (
+	range45 = geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(45.0, 10.0))
+	wall    = geom.Bx(geom.Pt(20.0, 0.0), geom.Pt(22.0, 10.0))
+	bullet  = geom.Circ(geom.Pt(0.0, 3.0), 0.5)
+	step    = geom.Vec(5.2, 0.8)
+	flight  = step.Multiply(8)
+)
 
 func once(t theme) []*panel {
 	const key = 8
