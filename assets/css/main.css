@@ -174,7 +174,8 @@ figure {
   text-align: center;
 }
 
-figure img {
+figure img,
+dialog.zoom img {
   display: block;
   margin: 0 auto;
   border: 1px solid var(--rule);
@@ -195,6 +196,10 @@ figure a.zoom {
   cursor: zoom-in;
 }
 
+html:has(dialog.zoom[open]) {
+  overflow: hidden;
+}
+
 dialog.zoom {
   box-sizing: border-box;
   width: 100vw;
@@ -204,23 +209,28 @@ dialog.zoom {
   margin: 0;
   padding: 16px;
   border: 0;
-  background: var(--background);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: none;
   cursor: zoom-out;
 }
 
 dialog.zoom[open] {
   display: grid;
-  place-items: center;
+}
+
+dialog.zoom source {
+  display: none;
 }
 
 dialog.zoom::backdrop {
-  background: var(--background);
+  background: rgba(0, 0, 0, 0.75);
 }
 
 dialog.zoom img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  margin: auto;
+  width: max(var(--width), min(100%, (100dvh - 32px) * var(--ratio)));
+  max-width: none;
 }
 
 figcaption {

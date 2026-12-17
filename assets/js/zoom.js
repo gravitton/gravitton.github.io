@@ -3,8 +3,14 @@
   dialog.className = "zoom";
 
   function open(link) {
-    dialog.replaceChildren(link.querySelector("picture").cloneNode(true));
+    const picture = link.querySelector("picture").cloneNode(true);
+    const image = link.querySelector("img");
+    dialog.style.setProperty("--width", image.naturalWidth + "px");
+    dialog.style.setProperty("--ratio", image.naturalWidth / image.naturalHeight);
+    dialog.replaceChildren(picture);
     dialog.showModal();
+    dialog.scrollLeft = (dialog.scrollWidth - dialog.clientWidth) / 2;
+    dialog.scrollTop = (dialog.scrollHeight - dialog.clientHeight) / 2;
     history.pushState({ zoom: true }, "");
   }
 
