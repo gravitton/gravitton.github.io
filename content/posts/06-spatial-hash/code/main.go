@@ -95,7 +95,7 @@ func microseconds(result testing.BenchmarkResult) float64 {
 }
 
 func scan() {
-	boxes := boxes(1000, 1000)
+	boxes := boxes(1000, 42)
 	pairs := 0
 	for i := range boxes {
 		pairs += len(boxes) - 1 - i
@@ -133,7 +133,7 @@ func crossover() {
 	fmt.Println("every touching pair among entities of 8 to 32 units in a 2000 by 2000 world:")
 	fmt.Printf("  %8s %8s %12s %12s\n", "entities", "pairs", "scan", "Hash.Pairs")
 	for _, count := range []int{10, 30, 100, 1000, 10000} {
-		fixtures := boxes(count, uint64(count))
+		fixtures := boxes(count, 42)
 		crowd := crowdOf(fixtures, cellSize)
 		pairs := len(crowd.Pairs())
 

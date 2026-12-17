@@ -10,7 +10,6 @@ import (
 const (
 	unit      = 20.0
 	yardScale = 2.25
-	laneScale = 6.0
 )
 
 type sizes struct {

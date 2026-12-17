@@ -79,8 +79,8 @@ func cornersBuiltFrom() {
 	drifted, lostByExact, keptByContains := 0, 0, 0
 
 	for range rectangles {
-		low := geom.Pt(random.Float64()*1000, random.Float64()*1000)
-		high := geom.Pt(low.X+random.Float64()*1000, low.Y+random.Float64()*1000)
+		low := geom.Pt(float64(random.Float64()*1000), float64(random.Float64()*1000))
+		high := geom.Pt(low.X+float64(random.Float64()*1000), low.Y+float64(random.Float64()*1000))
 		rectangle := geom.RectangleFromMinMax(low, high)
 
 		if rectangle.TopLeft() != low || rectangle.BottomRight() != high {

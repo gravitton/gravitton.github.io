@@ -1,7 +1,7 @@
 ---
 title: "Generics over number types in Go"
 date: 2026-11-10
-lastmod: 2026-12-15
+lastmod: 2026-12-16
 slug: generic-numbers
 draft: false
 description: "A one-line generic method costs four times its hand-written twin, because the inliner prices a dead branch. Profile-guided optimization takes it all back."
@@ -188,8 +188,8 @@ a function before the dead branch is deleted.** So the `float64` instantiation p
 finiteness check and the panic it will never run.
 
 `Cast` itself is cheap enough on arm64, at a cost of 38. But every method that stores two coordinates calls it
-twice, and that is enough to cross the line. `Cross` calls it once and still comes to 97, which is the smaller gap
-in its row.
+twice, and that is enough to cross the line. `Cross` calls it once and still comes to 97, over the
+budget too. It pays the same call for less work, which is its smaller gap in the table.
 
 Go compiles generics by GC shape: one body per underlying type, with a dictionary passed in for what differs.
 
@@ -215,6 +215,10 @@ includes a rounding function it never calls.
 
 The bodies that call it climb with it, `Cross` to 116 and `Multiply` to 158. A float method on amd64 pays a call
 for `Cast` inside the call for the method.
+
+The CI runner of this blog is an amd64 machine. It is shared and slow, so only the ratio is worth reading: without
+a profile, the generic `Cross` and `Multiply` both take four times the plain struct there, where `Cross` took less
+than twice on arm64.
 
 ![Bars of the inlining cost of Cast, the Multiply wrapper and the Cross and Multiply bodies for float64 against the budget of 80, on arm64 and on amd64: two of four are over it on arm64, three of four on amd64](inlining-light.svg "What the inliner charges the `float64` instantiations on each architecture, read from the compiler's own messages. Only what stays left of the budget is inlined.")
 {.plain}
@@ -263,4 +267,4 @@ Every number above comes from
 pinned to `geometry v1.27.0`, run on an Apple M3 with Go 1.27.5; each timing is the median of five runs, and its
 `default.pgo` is the profile it records. The inlining costs and the rounding instructions are the compiler's own,
 from `go build -gcflags=-m=2` for each architecture and the disassembly of the arm64 build, which the code runs and
-checks; the timings were not repeated on amd64.
+checks. The amd64 ratio is from the run of the same code on GitHub's `ubuntu-latest` runner.

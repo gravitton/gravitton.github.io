@@ -1,7 +1,7 @@
 ---
 title: "What a 2D game needs in Go"
 date: 2026-11-03
-lastmod: 2026-12-15
+lastmod: 2026-12-16
 slug: gravitton-libraries
 draft: false
 description: "You set out to write a game and find out what you need along the way: points and vectors, shapes that turn, hexes, a grid, and a path across it. The Go libraries that came out of it."
@@ -337,9 +337,10 @@ symmetric: if the scout sees a hex, that hex sees the scout.
 [`gravitton/hexagon`](https://github.com/gravitton/hexagon#readme) is this arithmetic and nothing else. It knows no
 pixels and stores nothing.
 
-Its post is about the last of these questions:
-{{< post "hex-line-of-sight" "line of sight on hex grids" >}}, the line that runs exactly
-between two hexes, and a guard who looks one way. It is in [the series](#series) below.
+It has two posts. {{< post "hex-line-of-sight" "Line of sight on hex grids" >}} is about the last of these
+questions, the line that runs exactly between two hexes and a guard who looks one way.
+{{< post "hexagonal-grids" "Hexagonal grids" >}} goes back over the rest, from the two axes to a world kept in
+chunks. Both are in [the series](#series) below.
 
 ![The level laid out in hexes, with its walls, the scout and the goal: the hexes the scout sees within six steps are shaded, the ones behind the walls are not, and the line from the scout to the goal is cut by a wall](seen-light.svg "The level in hexes: the 66 hexes of the map the scout sees within six steps, and the goal behind a wall.")
 {.plain}
@@ -479,8 +480,10 @@ them with. [`gravitton/assert`](https://github.com/gravitton/assert#readme) is g
 is one consistent way to put data on an error and get it back out.
 [`gravitton/errors`](https://github.com/gravitton/errors#readme) is {{< post "errors" "that way" >}}.
 
-One problem is missing from the list. How a game keeps its entities and runs its systems over them, the ECS, is
-big enough to wait for the engine and the posts about it.
+**Entities.** A game is things that move, shoot and disappear, hundreds of them, each with some of the same data
+and none with all of it. Where they are kept, and how a system walks only the ones it cares about, is an entity
+component system. [`gravitton/ecs`](https://github.com/gravitton/ecs#readme) is one, built on archetypes, and
+{{< post "ecs" "it has a post" >}} of its own.
 
 So much for what each library does. Written apart, they are meant to be read together. What do they have in
 common?
@@ -515,15 +518,17 @@ The rules are what the libraries promise. A game cares about what they do every 
 
 ## Series
 
-After the rules come the parts a game calls every frame, then the map it plays on, and last the libraries all of
-it is built and tested with:
+After the rules come the parts a game calls every frame, then the map it plays on, the entities that live on it,
+and last the libraries all of it is built and tested with:
 
 - {{< post "collisions" "2D collision detection" >}}: contacts, sweeps and raycasts in `geometry`, and why a
   bullet never tunnels through a wall.
 - {{< post "spatial-hash" "Spatial hash" >}}: the broad phase, which pairs are worth testing, measured against a
   scan, and a world whose edges meet.
-- {{< post "hex-line-of-sight" "Line of sight on hex grids" >}}: what `hexagon` adds to the classic guide, and a
-  world in chunks.
+- {{< post "hex-line-of-sight" "Line of sight on hex grids" >}}: what `hexagon` adds to the classic guide, a rule
+  of sight with no side to pick.
+- {{< post "hexagonal-grids" "Hexagonal grids" >}}: the two axes, the hex under the cursor, seven ways to store
+  a map, and a world in chunks.
 - {{< post "grid-layouts" "Grid layouts" >}}: how the map above runs on rectangular, isometric and hexagonal
   layouts, the cell under the mouse and the order to paint the tiles in.
 - {{< post "grid-pathfinding" "Pathfinding on grids" >}}: A*, Dijkstra, breadth-first and flow fields, and the one
@@ -531,6 +536,8 @@ it is built and tested with:
 - {{< post "regions" "Immutable sorted sets" >}}: the regions under every area query, against a Go map.
 - {{< post "curves" "Polylines and Bézier curves" >}}: the route a unit follows along the path above, in
   `geometry`.
+- {{< post "ecs" "Entity component system" >}}: where a game keeps everything that moves, in archetypes, and what
+  a query over them costs.
 - {{< post "errors" "Structured errors" >}} and {{< post "testing" "Testing libraries" >}}: the two smaller
   libraries the rest are built and tested with.
 - {{< post "breaking-changes-after-v1" "Breaking changes after v1" >}}: what tagging v1 too early cost, and what
@@ -544,12 +551,17 @@ The engine built on all of them gets a series of its own after this one.
 go get github.com/gravitton/geometry
 go get github.com/gravitton/hexagon
 go get github.com/gravitton/grid
+go get github.com/gravitton/spatial
+go get github.com/gravitton/container
+go get github.com/gravitton/ecs
+go get github.com/gravitton/errors
+go get github.com/gravitton/assert
 ```
 
 Each README has the full usage, with figures drawn from what the calls return, and the package documentation is
-the reference:
-[geometry](https://pkg.go.dev/github.com/gravitton/geometry), [hexagon](https://pkg.go.dev/github.com/gravitton/hexagon)
-and [grid](https://pkg.go.dev/github.com/gravitton/grid).
+the reference, for [geometry](https://pkg.go.dev/github.com/gravitton/geometry#section-readme),
+[hexagon](https://pkg.go.dev/github.com/gravitton/hexagon#section-readme), [grid](https://pkg.go.dev/github.com/gravitton/grid#section-readme) and
+the rest alike.
 
 {{< post "generic-numbers" "The next post" >}} takes the first of the shared rules and measures what generics over
 number types cost in Go.

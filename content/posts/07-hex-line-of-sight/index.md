@@ -1,15 +1,15 @@
 ---
 title: "Line of sight on hex grids in Go"
 date: 2026-12-15
-lastmod: 2026-12-15
+lastmod: 2026-12-16
 slug: hex-line-of-sight
 draft: false
 description: "A guard on a hex map, an intruder, and the question of whether one sees the other. Walking a line gets it wrong one time in thirty; a field of view as one sweep is twenty times faster than asking hex by hex."
 repository: hexagon
-keywords: ["Go", "hexagonal grid", "hex grid", "line of sight", "field of view", "shadowcasting", "axial coordinates", "offset coordinates", "Red Blob Games", "hexagon"]
+keywords: ["Go", "hexagonal grid", "hex grid", "line of sight", "field of view", "shadowcasting", "symmetric field of view", "axial coordinates", "Red Blob Games", "hexagon"]
 ---
 
-A guard stands on a hex map, and an intruder is three hexes away. Does the guard see them?
+A guard stands on a hex map, and an intruder is four steps away. Does the guard see them?
 
 The map is on hexagons, with [`gravitton/hexagon`](https://github.com/gravitton/hexagon#readme), built from Amit
 Patel's guide [Hexagonal Grids](https://www.redblobgames.com/grids/hexagons/) at Red Blob Games. The guide has an
@@ -56,7 +56,7 @@ seenAlong(guard, intruder, among())             // true
 
 It is short, it looks right, and sight is done.
 
-![Two copies of a small hex map with the guard and the intruder three hexes apart and the hexes of the line between them outlined: with a wall on the line the segment is dashed and the intruder hidden, without it the segment is solid and the intruder seen](line-light.svg "The guard, the intruder and the hexes `LineTo` walks between them, with the wall at `(1,1)` and without it.")
+![Two copies of a small hex map with the guard and the intruder four steps apart and the hexes of the line between them outlined: with a wall on the line the segment is dashed and the intruder hidden, without it the segment is solid and the intruder seen](line-light.svg "The guard, the intruder and the hexes `LineTo` walks between them, with the wall at `(1,1)` and without it.")
 {.plain}
 
 ## Edges
@@ -123,6 +123,8 @@ a collision missed. Sight ignores a grazed wall, because a wall touched at one p
 
 ![Three cases of a line of sight from the same hex: through a blocking hex is hidden, along an edge beside one blocking hex is seen, along an edge between two blocking hexes is hidden](sight-light.svg "The three cases of the rule, drawn from `HasLineOfSight`.")
 {.plain}
+
+## Symmetry
 
 How often does the rule matter? On a map with walls on a fifth of the hexes there are 153 272 ordered pairs of open
 hexes. The two answers differ for 5 344 of them, one pair in 29.
@@ -228,53 +230,16 @@ not pay for the hexes behind it:
 guard.FieldOfViewSector(6, hex.QPlus, 2, among(ahead)) // 31 of the 48 hexes, past a wall straight ahead
 ```
 
-## Chunks
-
-Then the intruder flees, and the map grows past one screen. A large world is stored in pieces.
-
-A hexagon tiles the plane, and so does a hexagon of hexagons: the ranges of one radius, laid side by side, cover
-every hex exactly once. That makes the range the natural chunk, and the chunks a hex grid of their own:
-
-```go
-fled := hex.Pt(20, 5)
-
-fled.Chunk(8)      // (1,1), the chunk holding it, as a hex of the coarser grid
-fled.ChunkIndex(8) // 91, its slot in a slice of hex.RangeLen(8), the same in every chunk
-fled.ChunkLocal(8) // (-5,4), from the center of its chunk
-```
-
-The 7 651 hexes within 50 of the origin fall into 43 chunks of radius 8, 25 of them whole. They take 7 651
-different pairs of chunk and slot, and every one is found again from its pair.
-
-All of it is integer arithmetic, with no table and no search. A world keeps a slice of 217 tiles per chunk, the
-`RangeLen(8)`, in a `map[hex.Hex][]Tile`, and reads any hex in two steps.
-
-The same three methods are a map that wraps around. A map of one radius is one chunk repeated over the plane:
-
-```go
-edge := hex.Pt(8, 0)
-step := edge.Add(hex.Pt(1, 0)) // (9,0)
-
-step.ChunkLocal(8) // (-8,8), on the far side
-step.ChunkIndex(8) // 17
-```
-
-A unit that steps off the edge is on the far side, and `ChunkIndex` reads its tile from the one slice without you
-wrapping anything. Sight and distance across the seam are yours to define; the storage is not.
-
-![A stretch of the map tiled with hexagonal chunks of radius 8, the chunk holding the fled intruder outlined with the intruder and the center of the chunk marked, and beside it one chunk as a map that wraps, with a step past its edge landing on the far side](chunks-light.svg "The fled intruder in its chunk, `(-5,4)` from the center, and a map of radius 8 that wraps: the step past `(8,0)` is read at `(-8,8)`, drawn from what `Chunk` and `ChunkLocal` return.")
-{.plain}
-
 ## Not included
 
-Sight is done, this time by a rule and not by a walk, and the world is stored. There the library stops, at the
-coordinate math. Where a hex is drawn, what it holds and how to path across a map of them belong to
+Sight is done, this time by a rule and not by a walk. There the library stops, at the coordinate math. Where a hex
+is drawn, what it holds and how to path across a map of them belong to
 [`gravitton/grid`](https://github.com/gravitton/grid#readme), which uses `hexagon` for its hexagonal layouts.
 
 Keeping them out keeps a `hex.Hex` two integers that compare with `==` and work as a map key.
 
-The map the guard stands on is a grid, and it can be drawn as squares, isometric tiles or these hexes.
-{{< post "grid-layouts" "The next post" >}} shows them side by side.
+The guard sees across the map. The map itself, its two axes, the hex under the mouse and a world kept in chunks, is
+{{< post "hexagonal-grids" "the next post" >}}.
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/07-hex-line-of-sight/code),

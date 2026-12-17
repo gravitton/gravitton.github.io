@@ -1,7 +1,7 @@
 ---
 title: "Fused multiply-add in Go"
 date: 2026-11-24
-lastmod: 2026-12-15
+lastmod: 2026-12-16
 slug: fused-multiply-add
 draft: false
 description: "Cross a vector with itself. On an Apple Silicon Mac, Go says the answer is not zero for 999 of every 1 000 vectors. The same float bits on amd64 and arm64 take one rule: round every product before it is added."
@@ -152,9 +152,10 @@ a, b, t = random.Float64()*1000, random.Float64()*1000, random.Float64()
 geom.Lerp(a, b, t) != a+float64((b-a)*t) // true one time in five
 ```
 
-It fails one time in five, against a library that rounds every product. The compiler fused the
-multiplication that produced `b` into the subtraction `b-a` on the next line, so the `b` in the expression was never
-rounded, and the `b` passed to `Lerp` was.
+It fails one time in five, against a library that rounds every product.
+
+Why? `b` is a product itself, made one line up. In the test's own expression the compiler fused that product into
+the subtraction `b-a`, so that `b` was never rounded. The `b` that `Lerp` got was.
 
 Round the inputs and the two agree:
 
@@ -220,9 +221,12 @@ package twice, for arm64 and for amd64 v3, with `-gcflags=-S`, and keeps every f
 library's own functions:
 
 ```shell
-GOARCH=$1 GOAMD64=$2 go test -c -o /dev/null -gcflags=-S "$pkg" 2>&1 \
-  | awk '/[ \t](FN?M(ADD|SUB)[DS]|VFN?M(ADD|SUB)[0-9]+S[DS])[ \t]/ { ... }'
+GOARCH=arm64 go test -c -o /dev/null -gcflags=-S "$pkg" 2>&1 | grep -E 'FN?M(ADD|SUB)[DS]'
+GOARCH=amd64 GOAMD64=v3 go test -c -o /dev/null -gcflags=-S "$pkg" 2>&1 | grep -E 'VFN?M(ADD|SUB)[0-9]+S[DS]'
 ```
+
+The first line finds the fused instructions of arm64, the second those of amd64. The workflow's own step also
+drops what lands in the code of other packages.
 
 The list of source lines is diffed against `.github/fused.txt`, a short file of the fusions that are harmless,
 such as a halving or a sum of integers, keyed by the source text so it survives edits elsewhere in the file. A

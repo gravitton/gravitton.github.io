@@ -51,7 +51,6 @@ var figures = []figure{
 	{posts + "07-hex-line-of-sight/line", walked},
 	{posts + "07-hex-line-of-sight/sweep", sweep},
 	{posts + "07-hex-line-of-sight/cone", cone},
-	{posts + "07-hex-line-of-sight/chunks", chunks},
 }
 
 func moving(t theme) []*panel {
@@ -994,33 +993,24 @@ func fastBullet(t theme) []*panel {
 	}
 	quoted("06-spatial-hash", "[{1 2}]")
 
-	view := geom.Bx(geom.Pt(-4.0, -3.0), geom.Pt(60.0, 21.0))
-	drawn := func(caption, note string, reach geom.Box[float64]) *panel {
-		p := newPanel(t, caption)
-		p.cell = laneScale
-		p.clip(geom.Bx(p.scaled(view.Min), p.scaled(view.Max)))
-		for _, c := range lattice(view, yardCell) {
-			p.box(c, style{fill: t.cell, stroke: t.edge, width: 1})
-		}
-		p.box(reach, style{fill: t.accentSoft, stroke: t.accent, width: 2, dashed: true})
-		p.box(block, style{fill: t.coolSoft, stroke: t.cool, width: 2})
-		p.text(block.Center().AddXY(0, 8), "middle", "wall", t.cool)
-		p.note = note
-
-		return p
+	view := geom.Bx(geom.Pt(-1.0, -1.0), geom.Pt(43.0, 11.0))
+	p := newPanel(t, "lane.Pairs()")
+	p.clip(geom.Bx(p.scaled(view.Min), p.scaled(view.Max)))
+	for _, c := range lattice(view, yardCell) {
+		p.box(c, style{fill: t.cell, stroke: t.edge, width: 1})
 	}
+	p.box(whole, style{fill: t.accentSoft, stroke: t.accent, width: 2, dashed: true})
+	p.box(block, style{fill: t.coolSoft, stroke: t.cool, width: 2})
+	p.line(shot.Center, arrived.Center, style{stroke: t.muted, width: 1.5, dashed: true})
+	p.disc(shot, style{fill: t.accent})
+	p.disc(arrived, style{fill: t.accent})
+	p.box(shot.Bounds(), style{stroke: t.ink, width: 1.5})
+	p.text(block.Center().AddXY(0, -3.5), "middle", "wall", t.cool)
+	p.text(shot.Center.AddXY(0, 1.6), "middle", "start", t.accent)
+	p.text(arrived.Center.AddXY(0, -1.2), "middle", "end", t.accent)
+	p.note = "the box of the whole flight pairs with the wall, the box at the start with nothing"
 
-	where := drawn("lane.Pairs()", "the box where the bullet starts: no pairs", shot.Bounds())
-	where.dot(shot.Center, t.accent)
-	where.text(shot.Center.AddXY(0, 3), "middle", "bullet", t.accent)
-	flown := drawn("lane.Pairs()", "the box of its whole flight: pairs with the wall", whole)
-	flown.line(shot.Center, arrived.Center, style{stroke: t.muted, width: 1.5, dashed: true})
-	flown.dot(shot.Center, t.accent)
-	flown.dot(arrived.Center, t.accent)
-	flown.text(shot.Center.AddXY(0, 3), "middle", "start", t.accent)
-	flown.text(arrived.Center.AddXY(0, 3), "middle", "end", t.accent)
-
-	return []*panel{where, flown}
+	return []*panel{p}
 }
 
 func sight(t theme) []*panel {
@@ -1265,54 +1255,6 @@ func cone(t theme) []*panel {
 	}
 
 	return panels
-}
-
-func chunks(t theme) []*panel {
-	const (
-		post   = "07-hex-line-of-sight"
-		radius = 8
-	)
-	fills := [3]string{t.accentSoft, t.coolSoft, t.leafSoft}
-	tiled := func(caption string, chunk hex.Hex, beside ...hex.Hex) *panel {
-		p := newPanel(t, caption)
-		p.cell = hexCells.small
-		center := chunk.ChunkCenter(radius)
-		for _, h := range append(center.Range(radius), beside...) {
-			of := h.Chunk(radius)
-			p.hexagon(h, style{fill: fills[geom.FloorMod(of.Q-of.R, len(fills))], stroke: t.edge, width: 1})
-		}
-		for _, h := range center.Ring(radius) {
-			for _, neighbor := range h.Neighbors() {
-				if neighbor.Chunk(radius) != chunk {
-					p.border(h, neighbor, style{stroke: t.ink, width: 2})
-				}
-			}
-		}
-
-		return p
-	}
-
-	fled := hex.Pt(20, 5)
-	chunk, local := fled.Chunk(radius), fled.ChunkLocal(radius)
-	center := chunk.ChunkCenter(radius)
-	holding := tiled(fmt.Sprintf("fled.Chunk(%d)", radius), chunk, center.Ring(radius+1)...)
-	holding.line(hexCenter(center), hexCenter(fled), style{stroke: t.accent, width: 2})
-	holding.hexagon(center, style{fill: t.cool, stroke: t.edge, width: 1})
-	holding.hexagon(fled, style{fill: t.accent, stroke: t.edge, width: 1})
-	holding.note = fmt.Sprintf("the chunk %v: the intruder is %v from its center, in slot %d", chunk, local, fled.ChunkIndex(radius))
-	quoted(post, chunk.String(), local.String(), fmt.Sprint(fled.ChunkIndex(radius)))
-
-	edge := hex.Pt(radius, 0)
-	step := edge.Add(hex.Pt(1, 0))
-	landed := step.ChunkLocal(radius)
-	wrap := tiled(fmt.Sprintf("step.ChunkLocal(%d)", radius), origin, step)
-	wrap.hexagon(step, style{fill: t.cool, stroke: t.edge, width: 1})
-	wrap.hexagon(landed, style{fill: t.accent, stroke: t.edge, width: 1})
-	wrap.pointer(hexCenter(step), hexCenter(landed), t.ink)
-	wrap.note = fmt.Sprintf("one step past %v is read at %v, on the far side", edge, landed)
-	quoted(post, edge.String(), landed.String())
-
-	return []*panel{holding, wrap}
 }
 
 func quoted(post string, values ...string) {

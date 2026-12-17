@@ -1,10 +1,10 @@
 ---
 title: "Spatial hash in Go"
 date: 2026-12-08
-lastmod: 2026-12-15
+lastmod: 2026-12-16
 slug: spatial-hash
 draft: false
-description: "Ten thousand entities have fifty million pairs. A scan tests them in 148 milliseconds a frame; a spatial hash, the broad phase of a game, finds the 20 622 that touch in 0.9 milliseconds."
+description: "Ten thousand entities have fifty million pairs. A scan tests them in 148 milliseconds a frame; a spatial hash, the broad phase of a game, finds the 19 960 that touch in 0.6 milliseconds."
 repository: spatial
 keywords: ["Go", "spatial hash", "broad phase", "broad-phase collision detection", "collision detection", "spatial index", "uniform grid", "line of sight", "game physics", "spatial partitioning"]
 ---
@@ -89,16 +89,15 @@ pairs = crowd.AppendPairs(pairs[:0])
 ```
 
 `AppendPairs` fills a slice the caller keeps, so a frame that reuses it allocates nothing once it has room. The
-touching pairs of 10 to 10 000 such entities, each count scattered anew, found by the scan of boxes above and by
-the hash:
+touching pairs of 10 to 10 000 such entities, found by the scan of boxes above and by the hash:
 
 | Entities | Pairs | Scan, µs | `AppendPairs`, µs |
 |---|---|---|---|
 | 10 | 0 | 0.1 | 0.1 |
-| 30 | 3 | 1.5 | 0.2 |
-| 100 | 0 | 15.5 | 0.6 |
-| 1 000 | 212 | 1 490 | 8.2 |
-| 10 000 | 20 622 | 148 000 | 892 |
+| 30 | 1 | 1.4 | 0.2 |
+| 100 | 4 | 15.1 | 0.6 |
+| 1 000 | 179 | 1 490 | 8.0 |
+| 10 000 | 19 960 | 147 000 | 626 |
 
 The scan grows with the square of the count and the hash with the count. At ten entities there is nothing to choose
 between them, and from there on there is no contest.
@@ -189,9 +188,11 @@ nothing, and a cell left empty gives its list back to the hash for the next cell
 The six are cells no key had entered before: the entities here drift apart without end. Let them bounce off the
 edges of the world instead, and after every cell has been entered once the same frame allocates nothing.
 
-Then an enemy dies, and leaves by its key: `crowd.Delete(7)`.
+An enemy that dies leaves the same way it came, by its key: `crowd.Delete(7)`.
 
 Every step so far was short. Not every body moves that slowly.
+
+## Flights
 
 Then a faster gun. The bullet of [the previous post](../collisions/) flew `⟨41.6,6.4⟩` a frame, clear of a
 wall two units thick at both ends of it, and `Sweep` found the hit between them.
@@ -274,14 +275,14 @@ for "what is hit first", which needs every key and a comparison of fractions.
 
 ## Cell size
 
-The cell has been 32 all along, and it is the hash's one parameter. A thousand entities again, another scatter
-than the table's above, and their pairs by cell size:
+The cell has been 32 all along, and it is the hash's one parameter. The same thousand entities, and their pairs by cell
+size:
 
 | Cell size | `AppendPairs`, µs |
 |---|---|
 | 4 | 84.5 |
 | 16 | 13.8 |
-| 32 | 8.1 |
+| 32 | 8.0 |
 | 64 | 7.8 |
 | 256 | 44.5 |
 | 1 024 | 510 |

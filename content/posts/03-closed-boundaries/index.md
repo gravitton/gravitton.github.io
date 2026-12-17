@@ -1,10 +1,10 @@
 ---
 title: "Closed boundaries in Go"
 date: 2026-11-17
-lastmod: 2026-12-15
+lastmod: 2026-12-16
 slug: closed-boundaries
 draft: false
-description: "Build a float rectangle from two corners and ask whether it contains them. With exact comparison, 63% of the time it does not. A closed boundary within a tolerance is the rule that fixes it."
+description: "Build a float rectangle from two corners and ask whether it contains them. With exact comparison, 61% of the time it does not. A closed boundary within a tolerance is the rule that fixes it."
 repository: geometry
 keywords: ["Go", "closed boundary", "tolerance", "epsilon", "floating point", "point in rectangle", "image.Rectangle", "collision", "NaN", "geometry"]
 ---
@@ -128,12 +128,13 @@ rectangle also rotates the half size, and rounds once more.
 The corner comes back a little to the right and a little lower, by `1.1e-13` and `2.1e-14`. The first is one ulp,
 the gap between a float and the next one. Nothing a player could ever see, and enough to fail `>=`.
 
-That is not a rare unlucky pair. Out of a million rectangles built from random corners:
+That is not a rare unlucky pair. Out of a million rectangles built from random corners, on amd64 and arm64
+alike:
 
 | | Rectangles |
 |---|---|
-| `TopLeft()` or `BottomRight()` is not bit-identical to the corner given | 894 538 |
-| A given corner is outside by exact `<=` | 626 475 |
+| `TopLeft()` or `BottomRight()` is not bit-identical to the corner given | 891 110 |
+| A given corner is outside by exact `<=` | 613 076 |
 | Both given corners inside by `Contains` | 1 000 000 |
 
 The last row is what the library answers today.
@@ -242,7 +243,8 @@ geom.EpsilonAt[float32](10000) // 2.4e-3
 
 At that distance neighboring `float32` values are `9.8e-4` apart, ten times the `1e-4` of the tolerance. A corner
 that rounds by one float is then far outside it, and the tolerance has no more to say than `<=` did. So the
-boundary widens with the magnitude, to two to four ulps, and the comparison stays as cheap as before.
+boundary widens with the magnitude, to between two and four floats on either side, and the comparison stays as
+cheap as before.
 
 That is not the scaling of `EqualRelative`, which multiplies the tolerance by every coordinate and is a thousand
 times wider at a thousand units. `EpsilonAt` keeps its fixed value until the floats themselves are coarser than it:
@@ -266,7 +268,7 @@ one loses none.
 
 The tolerance is chosen by the type and the magnitude, and nothing else.
 
-![Two number lines of the float32 values ten thousand units from the origin, 9.8e-4 apart, with the band of the fixed tolerance around low a tenth of a float wide and the band of the widened tolerance five floats wide, and the corner TopLeft returns one float below low, outside the first band and inside the second](far-light.svg "Values of `float32` at 10 000 are `9.8e-4` apart. A fixed `1e-4` reaches none of them, so a corner one float away is outside; `EpsilonAt` covers five, `2.4e-3`.")
+![Two number lines of the float32 values ten thousand units from the origin, 9.8e-4 apart, with the band of the fixed tolerance around low a tenth of a float wide and the band of the widened tolerance five floats wide, and the corner TopLeft returns one float below low, outside the first band and inside the second](far-light.svg "Values of `float32` at 10 000 are `9.8e-4` apart. A fixed `1e-4` reaches none of them, so a corner one float away is outside; `EpsilonAt` reaches `2.4e-3` either way, two and a half floats, so its band covers five.")
 {.plain}
 
 ## NaN
@@ -303,8 +305,9 @@ A rule that claims to fix floating point is lying, so here is what this one does
 - **Two methods can still disagree** within the tolerance of a boundary, when they place the same point through
   different roundings, as a turned shape, a ray or a line does. Within the supported range no answer is wrong by
   more than the tolerance, but two answers can differ by it.
-- **The supported range is narrower than the type.** `float32` is tested within `1e5` of the origin, and integer
-  signs are exact while coordinate differences stay within `2^26`.
+- **The supported range is narrower than the type.** `float32` is supported within `1e5` of the origin. With
+  integer coordinates, which side of a line a point is on is exact only while two coordinates differ by no more
+  than `2^26`, sixty-seven million.
 
 All three are written down in the package documentation, which is where to look when an answer surprises you.
 
@@ -315,4 +318,4 @@ you ask is one that does not depend on where you ask, which is {{< post "fused-m
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/03-closed-boundaries/code),
 pinned to `geometry v1.27.0`, run on an Apple M3 with Go 1.27.5; each timing is the median of five runs and was not
-repeated on amd64.
+repeated on amd64. The counts are the same on both: CI runs the code on amd64.

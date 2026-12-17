@@ -23,7 +23,6 @@ func main() {
 	symmetry()
 	sweep()
 	cone()
-	chunks()
 }
 
 func among(walls ...hex.Hex) func(hex.Hex) bool {
@@ -206,38 +205,4 @@ func cone() {
 	fmt.Println("  contains the hex behind:", guard.SectorContains(6, hex.QPlus, 2, behind))
 	fmt.Println("  seen past a wall ahead:", len(guard.FieldOfViewSector(6, hex.QPlus, 2, among(ahead))))
 	fmt.Println("  seen with no wall:", len(guard.FieldOfViewSector(6, hex.QPlus, 2, among())))
-}
-
-func chunks() {
-	const radius = 8
-	fled := hex.Pt(20, 5)
-	fmt.Println("the intruder at", fled, "in chunks of radius 8:")
-	fmt.Println("  Chunk:     ", fled.Chunk(radius))
-	fmt.Println("  ChunkIndex:", fled.ChunkIndex(radius))
-	fmt.Println("  ChunkLocal:", fled.ChunkLocal(radius))
-	type slot struct {
-		chunk hex.Hex
-		index int
-	}
-	seen, held, back := map[slot]bool{}, map[hex.Hex]int{}, 0
-	for h := range guard.RangeSeq(50) {
-		chunk := h.Chunk(radius)
-		seen[slot{chunk, h.ChunkIndex(radius)}] = true
-		held[chunk]++
-		if chunk.ChunkCenter(radius).Add(hex.HexFromChunkIndex(h.ChunkIndex(radius), radius)) == h {
-			back++
-		}
-	}
-	whole := 0
-	for _, count := range held {
-		if count == hex.RangeLen(radius) {
-			whole++
-		}
-	}
-	fmt.Printf("%d hexes in chunks of radius %d, %d hexes each:\n", hex.RangeLen(50), radius, hex.RangeLen(radius))
-	fmt.Printf("  chunks touched: %d, whole ones: %d, slots taken: %d\n", len(held), whole, len(seen))
-	fmt.Println("  hexes found again from their chunk and slot:", back)
-	edge := hex.Pt(radius, 0)
-	step := edge.Add(hex.Pt(1, 0))
-	fmt.Printf("a map of radius %d that wraps: one step past %v is %v, read as %v, slot %d\n", radius, edge, step, step.ChunkLocal(radius), step.ChunkIndex(radius))
 }
