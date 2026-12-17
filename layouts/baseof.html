@@ -70,6 +70,10 @@
   <main>
     {{ block "main" . }}{{ end }}
   </main>
+  {{ if .IsPage -}}
+  {{ $zoom := resources.Get "js/zoom.js" | minify | fingerprint -}}
+  <script src="{{ $zoom.RelPermalink }}" defer></script>
+  {{ end -}}
   <footer class="site-footer">
     {{ partial "libraries.html" . }}
     <p class="license">© {{ site.Params.author }}. Text and figures <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, code MIT.</p>

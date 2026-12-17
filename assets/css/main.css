@@ -190,6 +190,39 @@ figure.plain img {
   box-shadow: none;
 }
 
+figure a.zoom {
+  display: block;
+  cursor: zoom-in;
+}
+
+dialog.zoom {
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  background: var(--background);
+  cursor: zoom-out;
+}
+
+dialog.zoom[open] {
+  display: grid;
+  place-items: center;
+}
+
+dialog.zoom::backdrop {
+  background: var(--background);
+}
+
+dialog.zoom img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 figcaption {
   margin-top: 12px;
   color: var(--muted);

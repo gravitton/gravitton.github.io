@@ -19,7 +19,7 @@
 {{- $picture := partial "image.html" (dict "url" $url "dark" $dark "alt" .PlainText "width" $width "height" $height) -}}
 {{- if .IsBlock -}}
 <figure{{ with .Attributes.class }} class="{{ . }}"{{ end }}>
-  {{ $picture }}
+  <a class="zoom" href="{{ $url }}">{{ $picture }}</a>
   {{- with .Title }}
   <figcaption>{{ . | $.PageInner.RenderString }}</figcaption>
   {{- end }}
