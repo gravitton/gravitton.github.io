@@ -51,6 +51,12 @@ var figures = []figure{
 	{posts + "07-hex-line-of-sight/line", walked},
 	{posts + "07-hex-line-of-sight/sweep", sweep},
 	{posts + "07-hex-line-of-sight/cone", cone},
+	{posts + "08-hexagonal-grids/steps", steps},
+	{posts + "08-hexagonal-grids/areas", areas},
+	{posts + "08-hexagonal-grids/picked", picked},
+	{posts + "08-hexagonal-grids/rows", rows},
+	{posts + "08-hexagonal-grids/turned", turned},
+	{posts + "08-hexagonal-grids/chunks", chunks},
 }
 
 func moving(t theme) []*panel {
@@ -1255,6 +1261,297 @@ func cone(t theme) []*panel {
 	}
 
 	return panels
+}
+
+func steps(t theme) []*panel {
+	const post = "08-hexagonal-grids"
+	starts := []geom.Point[int]{geom.Pt(2, 2), geom.Pt(2, 3)}
+
+	drawn := func(caption string, label func(hex.Hex) geom.Point[int]) *panel {
+		p := newPanel(t, caption)
+		p.cell = hexCells.large
+		var labels []func()
+		for row := 1; row <= 3; row++ {
+			for column := 0; column <= 4; column++ {
+				h := hex.OffsetOddR.From(geom.Pt(column, row))
+				at := label(h)
+				p.hexagon(h, style{fill: t.cell, stroke: t.edge, width: 1})
+				labels = append(labels, func() {
+					p.canvas.text(p.scaled(hexCenter(h).AddXY(0, 0.55)), font{size: 10}, span{fmt.Sprintf("%d,%d", at.X, at.Y), t.muted})
+				})
+			}
+		}
+		text := make([]string, len(starts))
+		for i, start := range starts {
+			from := hex.OffsetOddR.From(start)
+			to := from.Neighbor(hex.PointyTopNorthEast)
+			step := label(to).Subtract(label(from))
+			p.hexagon(from, style{fill: t.accentSoft, stroke: t.accent, width: 2})
+			labels = append(labels, func() {
+				p.pointer(hexCenter(from), hexCenter(to), t.accent)
+				p.dot(hexCenter(from), t.accent)
+			})
+			text[i] = fmt.Sprintf("(%+d,%+d)", step.X, step.Y)
+			if step.X == 0 {
+				text[i] = fmt.Sprintf("(0,%+d)", step.Y)
+			}
+			quoted(post, text[i])
+		}
+		for _, draw := range labels {
+			draw()
+		}
+		p.note = fmt.Sprintf("the step is %s from the upper hex and %s from the lower", text[0], text[1])
+
+		return p
+	}
+
+	offset := drawn("northEast(column, row)", hex.OffsetOddR.To)
+	axial := drawn("h.Neighbor(hex.QPlus)", hex.Hex.Point)
+
+	return []*panel{offset, axial}
+}
+
+func areas(t theme) []*panel {
+	const post = "08-hexagonal-grids"
+	taken := map[hex.Hex]bool{hex.Pt(2, 0): true}
+	for _, h := range origin.Range(1) {
+		taken[h] = true
+	}
+
+	spiral := newPanel(t, "guard.Spiral(2)")
+	spiral.cell = hexCells.medium
+	first := 0
+	for i, h := range origin.Spiral(2) {
+		s := style{fill: t.cell, stroke: t.edge, width: 1}
+		switch {
+		case taken[h]:
+			s.fill = t.shade
+		case first == 0:
+			first = i + 1
+			s = style{fill: t.accentSoft, stroke: t.accent, width: 2}
+		}
+		spiral.hexagon(h, s)
+		spiral.canvas.text(spiral.scaled(hexCenter(h)), font{size: 10}, span{fmt.Sprint(i + 1), t.ink})
+	}
+	spiral.note = fmt.Sprintf("the taken hexes shaded: the first free one is hex %d of the walk", first)
+	if first != 9 {
+		panic("diagrams: the first free hex of the spiral is no longer the ninth")
+	}
+	quoted(post, "ninth hex")
+
+	within, blast := origin.Range(3), origin.Circle(3.5)
+	circle := newPanel(t, "guard.Circle(3.5)")
+	circle.cell = hexCells.medium
+	for _, h := range origin.Range(4) {
+		circle.hexagon(h, style{fill: t.cell, stroke: t.edge, width: 1})
+	}
+	for _, h := range blast {
+		s := style{fill: t.accentSoft, stroke: t.edge, width: 1}
+		if origin.DistanceTo(h) > 3 {
+			s = style{fill: t.accentSoft, stroke: t.accent, width: 2}
+		}
+		circle.hexagon(h, s)
+	}
+	circle.disc(geom.Circ(hexCenter(origin), 3.5*hexCenter(hex.Pt(1, 0)).DistanceTo(hexCenter(origin))), style{stroke: t.ink, width: 1.5, dashed: true})
+	for _, h := range []hex.Hex{hex.Pt(2, 2), hex.Pt(4, 0)} {
+		circle.canvas.text(circle.scaled(hexCenter(h)), font{size: 10}, span{fmt.Sprintf("%d,%d", h.Q, h.R), t.ink})
+	}
+	circle.dot(hexCenter(origin), t.accent)
+	circle.note = fmt.Sprintf("%d hexes: the %d within three steps and %d more, outlined", len(blast), len(within), len(blast)-len(within))
+	quoted(post, fmt.Sprintf("// %d hexes", len(blast)), fmt.Sprintf("// %d hexes", len(within)), "(2,2)", "(4,0)")
+
+	return []*panel{spiral, circle}
+}
+
+func picked(t theme) []*panel {
+	const (
+		post = "08-hexagonal-grids"
+		size = 20.0
+	)
+	mouse := geom.Pt(30.0, 18.0)
+	at := hex.FracPt((float64(math.Sqrt(3)*mouse.X)-mouse.Y)/(3*size), 2*mouse.Y/(3*size))
+	alone := hex.Pt(int(math.Round(at.Q)), int(math.Round(at.R)))
+	rounded := at.Round()
+	if alone == rounded {
+		panic("diagrams: rounding each coordinate alone no longer names another hex")
+	}
+	if hexPoint(at).Multiply(size).DistanceTo(mouse) > 1e-9 {
+		panic("diagrams: the conversion by hand no longer places the mouse where the layout does")
+	}
+
+	drawn := func(caption string, named hex.Hex) *panel {
+		p := newPanel(t, caption)
+		p.cell = hexCells.large
+		for _, h := range rounded.Range(1) {
+			s := style{fill: t.cell, stroke: t.edge, width: 1}
+			if h == named {
+				s = style{fill: t.accentSoft, stroke: t.accent, width: 2}
+			}
+			p.hexagon(h, s)
+			p.canvas.text(p.scaled(hexCenter(h).AddXY(0, 0.55)), font{size: 10}, span{fmt.Sprintf("%d,%d", h.Q, h.R), t.muted})
+		}
+		away := fmt.Sprintf("%g", math.Round(hexPoint(at).DistanceTo(hexCenter(named))*size*10)/10)
+		p.line(hexCenter(named), hexPoint(at), style{stroke: t.accent, width: 1.5, dashed: true})
+		p.dot(hexCenter(named), t.accent)
+		p.dot(hexPoint(at), t.ink)
+		p.note = fmt.Sprintf("the mouse is %s pixels from the center of (%d,%d)", away, named.Q, named.R)
+		quoted(post, away)
+
+		return p
+	}
+
+	naive := drawn("hex.Pt(int(math.Round(q)), int(math.Round(r)))", alone)
+	corners := []hex.FractionalHex{hex.FracPt(-0.5, -0.5), hex.FracPt(0.5, -0.5), hex.FracPt(0.5, 0.5), hex.FracPt(-0.5, 0.5)}
+	cell := make([]point, len(corners))
+	for i, corner := range corners {
+		cell[i] = hexPoint(corner.Add(alone.Float()))
+	}
+	naive.area(cell, style{stroke: t.ink, width: 1.5, dashed: true})
+
+	return []*panel{naive, drawn("hex.FracPt(q, r).Round()", rounded)}
+}
+
+func rows(t theme) []*panel {
+	const (
+		post    = "08-hexagonal-grids"
+		columns = 7
+		height  = 5
+	)
+	last := hex.OffsetOddR.From(geom.Pt(columns-1, height-1))
+	level := map[hex.Hex]bool{}
+	low, high := 0, 0
+	for row := range height {
+		for column := range columns {
+			h := hex.OffsetOddR.From(geom.Pt(column, row))
+			level[h] = true
+			low, high = min(low, h.Q), max(high, h.Q)
+		}
+	}
+
+	drawn := func(caption string, label func(hex.Hex) geom.Point[int], spare bool) *panel {
+		p := newPanel(t, caption)
+		p.cell = hexCells.medium
+		for r := 0; spare && r < height; r++ {
+			for q := low; q <= high; q++ {
+				if h := hex.Pt(q, r); !level[h] {
+					p.hexagon(h, style{fill: t.shade, stroke: t.edge, width: 1})
+				}
+			}
+		}
+		for row := range height {
+			for column := range columns {
+				h := hex.OffsetOddR.From(geom.Pt(column, row))
+				s := style{fill: t.cell, stroke: t.edge, width: 1}
+				color := t.muted
+				if h == last {
+					s = style{fill: t.accentSoft, stroke: t.accent, width: 2}
+					color = t.ink
+				}
+				at := label(h)
+				p.hexagon(h, s)
+				p.canvas.text(p.scaled(hexCenter(h)), font{size: 9}, span{fmt.Sprintf("%d,%d", at.X, at.Y), color})
+			}
+		}
+
+		return p
+	}
+
+	axial := drawn("hex.OffsetOddR.From(geom.Pt(column, row))", hex.Hex.Point, true)
+	axial.note = fmt.Sprintf("along the two axes: q from %d to %d, %d columns for %d", low, high, high-low+1, columns)
+	offset := drawn("hex.OffsetOddR.To(hex.Pt(q, r))", hex.OffsetOddR.To, false)
+	offset.note = fmt.Sprintf("columns and rows: the last tile, (%d,%d), is the hex (%d,%d)", columns-1, height-1, last.Q, last.R)
+	quoted(post, fmt.Sprintf("(%d,%d)", last.Q, last.R), fmt.Sprintf("(%d,%d)", columns-1, height-1), fmt.Sprintf("`q` of %d to %d", low, high))
+
+	return []*panel{axial, offset}
+}
+
+func turned(t theme) []*panel {
+	const post = "08-hexagonal-grids"
+	tower := []hex.Hex{hex.Pt(0, 0), hex.Pt(1, 0), hex.Pt(2, 0), hex.Pt(2, -1)}
+	site := hex.Pt(4, 2)
+
+	drawn := func(caption string, pivot hex.Hex, change func(hex.Hex) hex.Hex) *panel {
+		p := newPanel(t, caption)
+		p.cell = hexCells.medium
+		for _, h := range pivot.Range(3) {
+			p.hexagon(h, style{fill: t.cell, stroke: t.edge, width: 1})
+		}
+		text := ""
+		for _, h := range tower {
+			moved := change(h.Add(pivot))
+			p.hexagon(moved, style{fill: t.accentSoft, stroke: t.accent, width: 2})
+			text += " " + moved.String()
+		}
+		for _, h := range tower {
+			p.hexagon(h.Add(pivot), style{stroke: t.ink, width: 1.5, dashed: true})
+		}
+		p.dot(hexCenter(pivot), t.ink)
+		quoted(post, text[1:])
+
+		return p
+	}
+
+	about := drawn("h.Turn(1)", origin, func(h hex.Hex) hex.Hex {
+		return h.Turn(1)
+	})
+	about.note = "a sixth of a turn about the origin"
+	placed := drawn("h.Add(site).TurnAround(site, 2)", site, func(h hex.Hex) hex.Hex {
+		return h.TurnAround(site, 2)
+	})
+	placed.note = fmt.Sprintf("two sixths about the site, %v", site)
+	mirrored := drawn("h.ReflectQ()", origin, hex.Hex.ReflectQ)
+	mirrored.line(hexPoint(hex.FracPt(-3.5, 1.75)), hexPoint(hex.FracPt(3.5, -1.75)), style{stroke: t.muted, width: 1.5, dashed: true})
+	mirrored.note = "across the q-axis, dashed"
+
+	return []*panel{about, placed, mirrored}
+}
+
+func chunks(t theme) []*panel {
+	const (
+		post   = "08-hexagonal-grids"
+		radius = 8
+	)
+	fills := [3]string{t.accentSoft, t.coolSoft, t.leafSoft}
+	tiled := func(caption string, chunk hex.Hex, beside ...hex.Hex) *panel {
+		p := newPanel(t, caption)
+		p.cell = hexCells.small
+		center := chunk.ChunkCenter(radius)
+		for _, h := range append(center.Range(radius), beside...) {
+			of := h.Chunk(radius)
+			p.hexagon(h, style{fill: fills[geom.FloorMod(of.Q-of.R, len(fills))], stroke: t.edge, width: 1})
+		}
+		for _, h := range center.Ring(radius) {
+			for _, neighbor := range h.Neighbors() {
+				if neighbor.Chunk(radius) != chunk {
+					p.border(h, neighbor, style{stroke: t.ink, width: 2})
+				}
+			}
+		}
+
+		return p
+	}
+
+	fled := hex.Pt(20, 5)
+	chunk, local := fled.Chunk(radius), fled.ChunkLocal(radius)
+	center := chunk.ChunkCenter(radius)
+	holding := tiled(fmt.Sprintf("fled.Chunk(%d)", radius), chunk, center.Ring(radius+1)...)
+	holding.line(hexCenter(center), hexCenter(fled), style{stroke: t.accent, width: 2})
+	holding.hexagon(center, style{fill: t.cool, stroke: t.edge, width: 1})
+	holding.hexagon(fled, style{fill: t.accent, stroke: t.edge, width: 1})
+	holding.note = fmt.Sprintf("the chunk %v: the intruder is %v from its center, in slot %d", chunk, local, fled.ChunkIndex(radius))
+	quoted(post, chunk.String(), local.String(), fmt.Sprint(fled.ChunkIndex(radius)))
+
+	edge := hex.Pt(radius, 0)
+	step := edge.Add(hex.Pt(1, 0))
+	landed := step.ChunkLocal(radius)
+	wrap := tiled(fmt.Sprintf("step.ChunkLocal(%d)", radius), origin, step)
+	wrap.hexagon(step, style{fill: t.cool, stroke: t.edge, width: 1})
+	wrap.hexagon(landed, style{fill: t.accent, stroke: t.edge, width: 1})
+	wrap.pointer(hexCenter(step), hexCenter(landed), t.ink)
+	wrap.note = fmt.Sprintf("one step past %v is read at %v, on the far side", edge, landed)
+	quoted(post, edge.String(), landed.String())
+
+	return []*panel{holding, wrap}
 }
 
 func quoted(post string, values ...string) {

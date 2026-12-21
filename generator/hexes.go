@@ -15,6 +15,18 @@ func (p *panel) hexagon(h hex.Hex, s style) {
 	p.area(hexLayout.Polygon(h.Point()).Polygon().Points, s)
 }
 
+func (p *panel) border(h, neighbor hex.Hex, s style) {
+	corners := hexLayout.Polygon(h.Point()).Polygon().Points
+	between := hexCenter(h).Lerp(hexCenter(neighbor), 0.5)
+	a, b := corners[len(corners)-1], corners[0]
+	for i := 1; i < len(corners); i++ {
+		if corners[i-1].Lerp(corners[i], 0.5).DistanceSquaredTo(between) < a.Lerp(b, 0.5).DistanceSquaredTo(between) {
+			a, b = corners[i-1], corners[i]
+		}
+	}
+	p.line(a, b, s)
+}
+
 func hexCenter(h hex.Hex) point {
 	return hexLayout.Center(h.Point())
 }
