@@ -76,7 +76,7 @@ func areas() {
 	for _, h := range guard.Range(1) {
 		taken[h] = true
 	}
-	taken[hex.Pt(2, 0)] = true
+	taken[hex.Pt(1, 1)] = true
 	asked := 0
 	var spawn hex.Hex
 	for h := range guard.SpiralSeq(8) {

@@ -1,7 +1,7 @@
 ---
 title: "Line of sight on hex grids in Go"
 date: 2026-12-15
-lastmod: 2026-12-16
+lastmod: 2026-12-22
 slug: hex-line-of-sight
 draft: false
 description: "A guard on a hex map, an intruder, and the question of whether one sees the other. Walking a line gets it wrong one time in thirty; a field of view as one sweep is twenty times faster than asking hex by hex."
@@ -170,11 +170,11 @@ The two ways by radius, the one call ranged as its iterator, `FieldOfViewSeq`:
 
 | Radius | Hexes | Seen | `HasLineOfSight` per hex, µs | `FieldOfViewSeq`, µs |
 |---|---|---|---|---|
-| 5 | 91 | 80 | 4.0 | 1.6 |
-| 10 | 331 | 256 | 27.5 | 5.6 |
-| 20 | 1 261 | 666 | 194 | 18.4 |
-| 40 | 4 921 | 1 098 | 1 160 | 50.8 |
-| 80 | 19 441 | 1 181 | 5 230 | 133 |
+| 5 | 91 | 80 | 4.1 | 1.7 |
+| 10 | 331 | 256 | 26.9 | 5.5 |
+| 20 | 1 261 | 666 | 191 | 17.9 |
+| 40 | 4 921 | 1 098 | 1 130 | 49.2 |
+| 80 | 19 441 | 1 181 | 5 190 | 130 |
 
 Asking hex by hex pays for every hex in range, and each question walks a longer line the farther it reaches. The
 sweep pays mostly for what it sees, and past forty rings the walls hide nearly everything new.
@@ -243,4 +243,4 @@ The guard sees across the map. The map itself, its two axes, the hex under the m
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/07-hex-line-of-sight/code),
-pinned to `hexagon v1.9.2`, run on an Apple M3 with Go 1.27.5; each timing is the median of five runs.
+pinned to `hexagon v1.10.0`, run on an Apple M3 with Go 1.27.5; each timing is the median of five runs.

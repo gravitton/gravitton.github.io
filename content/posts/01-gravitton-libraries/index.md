@@ -1,7 +1,7 @@
 ---
 title: "What a 2D game needs in Go"
 date: 2026-11-03
-lastmod: 2026-12-16
+lastmod: 2026-12-22
 slug: gravitton-libraries
 draft: false
 description: "You set out to write a game and find out what you need along the way: points and vectors, shapes that turn, hexes, a grid, and a path across it. The Go libraries that came out of it."
@@ -568,4 +568,4 @@ number types cost in Go.
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/01-gravitton-libraries/code),
-pinned to `geometry v1.27.0`, `hexagon v1.9.2` and `grid v1.7.0`, run on an Apple M3 with Go 1.27.5.
+pinned to `geometry v1.27.0`, `hexagon v1.10.0` and `grid v1.9.0`, run on an Apple M3 with Go 1.27.5.

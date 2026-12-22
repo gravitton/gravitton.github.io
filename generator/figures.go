@@ -1313,7 +1313,7 @@ func steps(t theme) []*panel {
 
 func areas(t theme) []*panel {
 	const post = "08-hexagonal-grids"
-	taken := map[hex.Hex]bool{hex.Pt(2, 0): true}
+	taken := map[hex.Hex]bool{hex.Pt(1, 1): true}
 	for _, h := range origin.Range(1) {
 		taken[h] = true
 	}
@@ -1321,7 +1321,10 @@ func areas(t theme) []*panel {
 	spiral := newPanel(t, "guard.Spiral(2)")
 	spiral.cell = hexCells.medium
 	first := 0
-	for i, h := range origin.Spiral(2) {
+	walk := origin.Spiral(2)
+	centers := make([]point, len(walk))
+	for i, h := range walk {
+		centers[i] = hexCenter(h)
 		s := style{fill: t.cell, stroke: t.edge, width: 1}
 		switch {
 		case taken[h]:
@@ -1331,13 +1334,16 @@ func areas(t theme) []*panel {
 			s = style{fill: t.accentSoft, stroke: t.accent, width: 2}
 		}
 		spiral.hexagon(h, s)
-		spiral.canvas.text(spiral.scaled(hexCenter(h)), font{size: 10}, span{fmt.Sprint(i + 1), t.ink})
+	}
+	spiral.path(centers, style{stroke: t.accent, width: 1.5})
+	for i, at := range centers {
+		spiral.canvas.text(spiral.scaled(at), font{size: 10, halo: true}, span{fmt.Sprint(i + 1), t.ink})
 	}
 	spiral.note = fmt.Sprintf("the taken hexes shaded: the first free one is hex %d of the walk", first)
 	if first != 9 {
 		panic("diagrams: the first free hex of the spiral is no longer the ninth")
 	}
-	quoted(post, "ninth hex")
+	quoted(post, "ninth hex", fmt.Sprintf("spawn = h // %v", walk[first-1]))
 
 	within, blast := origin.Range(3), origin.Circle(3.5)
 	circle := newPanel(t, "guard.Circle(3.5)")

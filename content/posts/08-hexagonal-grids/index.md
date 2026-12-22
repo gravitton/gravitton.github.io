@@ -93,14 +93,14 @@ guard.Ring(2)  // 12 hexes, exactly two steps away
 ```
 
 Then a unit spawns beside the guard, on the nearest free hex. Nearest first is a spiral: the center, then ring by
-ring outward.
+ring outward, in one unbroken line.
 
 ```go
 var spawn hex.Hex
 
 for h := range guard.SpiralSeq(8) {
 	if !taken[h] {
-		spawn = h // (1,1)
+		spawn = h // (0,2)
 
 		break
 	}
@@ -129,7 +129,7 @@ The six hexes the circle adds are (2,2) and its turns. Each is four steps from t
 
 **Steps say how far a unit walks. Distance says how far a hex is.**
 
-![The hexes around the guard twice: the nineteen within two steps numbered in the order a spiral walks them, the taken ones shaded and the first free one outlined; and a circle of radius 3.5 over the hexes within three steps, with the six hexes it adds beyond them](areas-light.svg "Left, `Spiral(2)` in its order, with the first free hex, the ninth, outlined. Right, `Circle(3.5)`: the 37 hexes of `Range(3)` and the six it adds.")
+![The hexes around the guard twice: the nineteen within two steps numbered along the line a spiral walks through them, the taken ones shaded and the first free one outlined; and a circle of radius 3.5 over the hexes within three steps, with the six hexes it adds beyond them](areas-light.svg "Left, `Spiral(2)` in its order, with the first free hex, the ninth, outlined. Right, `Circle(3.5)`: the 37 hexes of `Range(3)` and the six it adds.")
 {.plain}
 
 ## Cursor
@@ -301,14 +301,14 @@ Then the map is asked all of this every frame, for every unit. What does an answ
 | | ns | allocations |
 |---|---|---|
 | `guard.DistanceTo(fled)` | 1.9 | 0 |
-| `fled.Turn(1)` | 1.9 | 0 |
+| `fled.Turn(1)` | 2.0 | 0 |
 | `hex.OffsetOddR.To(fled)` | 1.9 | 0 |
 | `fled.ChunkIndex(8)` | 2.0 | 0 |
 | `hex.FracPt(q, r).Round()` | 3.0 | 0 |
 | `fled.Chunk(8)` | 4.4 | 0 |
-| `guard.Neighbors()` | 14 | 0 |
+| `guard.Neighbors()` | 15 | 0 |
 | `guard.Range(8)`, 217 hexes | 330 | 1 |
-| `guard.RangeSeq(8)`, ranged over | 84 | 0 |
+| `guard.RangeSeq(8)`, ranged over | 85 | 0 |
 
 A few nanoseconds for anything about one hex, the six neighbors included. They come back as an array, not a slice,
 so there is nothing to allocate.
@@ -334,5 +334,5 @@ The map the guard stands on is a grid, and it can be drawn as squares, isometric
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/08-hexagonal-grids/code),
-pinned to `hexagon v1.9.2`, with `grid v1.8.0` for the check of the conversion, run on an Apple M3 with Go 1.27.5;
+pinned to `hexagon v1.10.0`, with `grid v1.9.0` for the check of the conversion, run on an Apple M3 with Go 1.27.5;
 each timing is the median of five runs.
