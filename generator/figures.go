@@ -65,6 +65,10 @@ var figures = []figure{
 	{posts + "10-grid-pathfinding/cheap-steps", cheapSteps},
 	{posts + "10-grid-pathfinding/flow", flowField},
 	{posts + "10-grid-pathfinding/reach", reachable},
+	{posts + "11-regions/order", order},
+	{posts + "11-regions/operations", operations},
+	{posts + "11-regions/adjacency", adjacency},
+	{posts + "11-regions/fog", fog},
 }
 
 func moving(t theme) []*panel {
@@ -1830,6 +1834,118 @@ func reachable(t theme) []*panel {
 	quoted(post, fmt.Sprintf("%d cells for a cost of %d or less", reach.Len(), budget), fmt.Sprintf("%d cells, by steps alone", bySteps.Len()))
 
 	return []*panel{turn}
+}
+
+func order(t theme) []*panel {
+	w := worldOf(seriesMap)
+	seen := w.grid.FieldOfView(w.scout, 6, opaque)
+
+	p := w.floor(t, "seen.All()", squareCells.medium)
+	w.fill(p, seen, t.accentSoft)
+	w.blocks(p)
+	w.actors(p)
+	i := 0
+	for index := range seen.All() {
+		w.number(p, index, i, 11)
+		i++
+	}
+	p.note = "by column, then by row within a column"
+
+	return []*panel{p}
+}
+
+func operations(t theme) []*panel {
+	const post = "11-regions"
+	w := worldOf(seriesMap)
+	seen := w.grid.FieldOfView(w.scout, 6, opaque)
+	shell := geom.Pt(8, 3)
+	blast := w.grid.Range(shell, 3)
+
+	var panels []*panel
+	for _, op := range []struct {
+		name   string
+		result grid.Region
+	}{
+		{"Intersection", seen.Intersection(blast)},
+		{"Union", seen.Union(blast)},
+		{"Difference", seen.Difference(blast)},
+	} {
+		p := w.floor(t, fmt.Sprintf("seen.%s(blast)", op.name), squareCells.small)
+		w.fill(p, seen.Union(blast).Difference(op.result), t.shade)
+		w.fill(p, op.result, t.accentSoft)
+		w.blocks(p)
+		p.ring(w.grid.Cell(shell).Center(), t.cool)
+		w.actors(p)
+		p.note = fmt.Sprintf("%d cells", op.result.Len())
+		quoted(post, fmt.Sprintf("// %d cells", op.result.Len()))
+		panels = append(panels, p)
+	}
+
+	return panels
+}
+
+func adjacency(t theme) []*panel {
+	const post = "11-regions"
+	w := worldOf(seriesMap)
+	seen := w.grid.FieldOfView(w.scout, 6, opaque)
+
+	grown := w.grid.Grow(seen, 1)
+	grow := w.floor(t, "g.Grow(seen, 1)", squareCells.small)
+	w.fill(grow, grown, t.accent)
+	w.fill(grow, seen, t.accentSoft)
+	w.blocks(grow)
+	w.actors(grow)
+	grow.note = fmt.Sprintf("%d cells", grown.Len())
+
+	edge := w.grid.Border(seen)
+	border := w.floor(t, "g.Border(seen)", squareCells.small)
+	w.fill(border, seen, t.accentSoft)
+	w.fill(border, edge, t.accent)
+	w.blocks(border)
+	w.actors(border)
+	border.note = fmt.Sprintf("%d cells", edge.Len())
+
+	walls := w.grid.Select(opaque)
+	pieces := w.grid.Components(walls)
+	parts := w.floor(t, "g.Components(walls)", squareCells.small)
+	w.actors(parts)
+	for i, piece := range pieces {
+		for index := range piece.All() {
+			w.number(parts, index, i, 10)
+		}
+	}
+	parts.note = fmt.Sprintf("%d pieces of %d cells", len(pieces), walls.Len())
+	quoted(post, fmt.Sprintf("// %d cells", grown.Len()), fmt.Sprintf("// %d cells", edge.Len()),
+		fmt.Sprintf("%d pieces", len(pieces)), fmt.Sprintf("%d cells", walls.Len()))
+
+	return []*panel{grow, border, parts}
+}
+
+func fog(t theme) []*panel {
+	const post = "11-regions"
+	w := worldOf(seriesMap)
+	seen := w.grid.FieldOfView(w.scout, 6, opaque)
+	layer := w.grid.Layer[bool]()
+	for index := range seen.All() {
+		layer.Cell(index).Set(true)
+	}
+	revealed := layer.Select(func(cell grid.Cell[bool]) bool {
+		return *cell.Value()
+	})
+
+	p := w.floor(t, "fog.All()", squareCells.medium)
+	w.fill(p, revealed, t.accentSoft)
+	w.blocks(p)
+	w.actors(p)
+	i := 0
+	for cell := range layer.All() {
+		w.number(p, cell.Index(), i, 10)
+		i++
+	}
+	p.note = fmt.Sprintf("row by row; set, the %d of %d cells seen", revealed.Len(), layer.Size().Area())
+	quoted(post, fmt.Sprintf("%d of the %d cells", revealed.Len(), layer.Size().Area()))
+
+	return []*panel{p}
 }
 
 func quoted(post string, values ...string) {

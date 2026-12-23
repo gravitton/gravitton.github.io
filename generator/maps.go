@@ -129,6 +129,40 @@ func (w world) backdrop(t theme, caption string, cell float64) *panel {
 	return p
 }
 
+func (w world) floor(t theme, caption string, cell float64) *panel {
+	p := newPanel(t, caption)
+	p.cell = cell
+	for cell := range w.grid.All() {
+		p.box(cell.Bounds(), style{fill: t.cell, stroke: t.edge, width: 1})
+	}
+	w.blocks(p)
+
+	return p
+}
+
+func (w world) blocks(p *panel) {
+	for _, wall := range w.walls {
+		p.box(wall, style{fill: p.theme.wall, stroke: p.theme.edge, width: 1})
+	}
+}
+
+func (w world) fill(p *panel, region grid.Region, color string) {
+	for index := range region.All() {
+		p.box(w.grid.Cell(index).Bounds(), style{fill: color, stroke: p.theme.edge, width: 1})
+	}
+}
+
+func (w world) number(p *panel, index grid.Index, n int, size float64) {
+	ink := p.theme.ink
+	switch {
+	case w.grid.Cell(index).Value().wall:
+		ink = p.theme.cell
+	case index == w.scout, index == w.goal:
+		ink = p.theme.onAccent
+	}
+	p.canvas.text(p.scaled(w.grid.Cell(index).Center()), font{size: size}, span{fmt.Sprint(n), ink})
+}
+
 func (w world) actors(p *panel) {
 	p.body(w.start(), bodySize, p.theme.accent)
 	p.body(w.end(), bodySize, p.theme.cool)
