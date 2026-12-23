@@ -6,6 +6,7 @@ slug: gravitton-libraries
 draft: false
 description: "You set out to write a game and find out what you need along the way: points and vectors, shapes that turn, hexes, a grid, and a path across it. The Go libraries that came out of it."
 repository: [geometry, hexagon, grid]
+series: libraries
 keywords: ["Go", "2D game library", "geometry", "hexagon", "hexagonal grid", "grid", "pathfinding", "field of view", "collision detection", "game engine"]
 ---
 
@@ -543,7 +544,7 @@ and last the libraries all of it is built and tested with:
 - {{< post "breaking-changes-after-v1" "Breaking changes after v1" >}}: what tagging v1 too early cost, and what
   the engine does instead.
 
-The engine built on all of them gets a series of its own after this one.
+The engine built on all of them gets {{< post "snake" "a series of its own" >}} after this one.
 
 ## Installation
 
