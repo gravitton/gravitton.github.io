@@ -1,11 +1,12 @@
 ---
 title: "Spatial hash in Go"
 date: 2026-12-08
-lastmod: 2026-12-16
+lastmod: 2026-12-23
 slug: spatial-hash
 draft: false
 description: "Ten thousand entities have fifty million pairs. A scan tests them in 148 milliseconds a frame; a spatial hash, the broad phase of a game, finds the 19 960 that touch in 0.6 milliseconds."
 repository: spatial
+series: libraries
 keywords: ["Go", "spatial hash", "broad phase", "broad-phase collision detection", "collision detection", "spatial index", "uniform grid", "line of sight", "game physics", "spatial partitioning"]
 ---
 
@@ -13,7 +14,7 @@ The game of the [previous post](../collisions/) has grown. Enemies, crates and b
 and every frame the game asks which of them touch.
 
 The answer it has is `Collide`. Say the entities are boxes, 8 to 32 units across, scattered over a world of 2000 by
-2000. Collide every pair:
+2000. Try every pair:
 
 ```go
 for i := range boxes {
@@ -28,8 +29,7 @@ for i := range boxes {
 A thousand entities have 499 500 pairs. The loop takes 13 ms, 26 ns a pair, and a frame at sixty a second has 16.7 ms.
 The collisions alone eat it, and nothing is drawn yet.
 
-The test is the cost, so make it cheaper. Before any contact comes a smaller question, whether the boxes touch at
-all:
+So make the test cheaper. Before asking how two boxes touch, ask whether they touch at all:
 
 ```go
 if boxes[i].IntersectsBox(boxes[j]) {
@@ -47,8 +47,9 @@ No test is cheap enough for that. Most of those pairs are nowhere near each othe
 Do not test them. Lay a grid of squares over the world, and let every entity write down the squares its box
 reaches. Two entities can touch only in a square they share.
 
-That is a spatial hash: a plane of square cells, each holding the keys whose boxes reach it.
-[`gravitton/spatial`](https://github.com/gravitton/spatial#readme) has it. Six entities, in cells of 32:
+That is a spatial hash: a grid of square cells, each with a list of what reaches into it.
+[`gravitton/spatial`](https://github.com/gravitton/spatial#readme) has one. It knows an entity by a key and a box,
+and nothing more. Six entities, in cells of 32:
 
 ```go
 yard := spatial.NewHash[Entity](32.0)
@@ -63,8 +64,8 @@ yard.Set(6, geom.BoxFromMin(geom.Pt(20.0, 60.0), geom.Sz(26.0, 20.0)))
 yard.Pairs() // [{1 2} {4 5}]
 ```
 
-`Set` puts a key into every cell its box reaches, and a key set again moves. `Pairs` gives the keys that share a
-cell and whose boxes touch.
+`Set` puts a key into every cell its box reaches. Set the key again, and it moves. `Pairs` returns the keys that
+share a cell and whose boxes touch.
 
 Key 2 shares a cell with 3, and another with 6. Their boxes do not touch, so neither pair is reported. **The cells
 choose which pairs are worth a look, and the boxes decide which of them are.**
@@ -88,8 +89,9 @@ var pairs []spatial.Pair[Entity] // reused every frame
 pairs = crowd.AppendPairs(pairs[:0])
 ```
 
-`AppendPairs` fills a slice the caller keeps, so a frame that reuses it allocates nothing once it has room. The
-touching pairs of 10 to 10 000 such entities, found by the scan of boxes above and by the hash:
+`AppendPairs` fills a slice you keep from frame to frame, so once it has room it allocates nothing.
+
+Here it is against the scan of boxes from above. Both find the same touching pairs, among 10 to 10 000 entities:
 
 | Entities | Pairs | Scan, µs | `AppendPairs`, µs |
 |---|---|---|---|
@@ -99,10 +101,11 @@ touching pairs of 10 to 10 000 such entities, found by the scan of boxes above a
 | 1 000 | 179 | 1 490 | 8.0 |
 | 10 000 | 19 960 | 147 000 | 626 |
 
-The scan grows with the square of the count and the hash with the count. At ten entities there is nothing to choose
-between them, and from there on there is no contest.
+The scan pays for every pair there is. The hash pays only for those near each other. With ten entities it does not
+matter which you use, and from there on there is no contest.
 
-What the pairs are for stays in the narrow phase:
+Finding the pairs worth a look is called the broad phase. The exact answer is the narrow phase, and that is still
+`Collide`:
 
 ```go
 for _, pair := range pairs {
@@ -112,19 +115,18 @@ for _, pair := range pairs {
 }
 ```
 
-The hash holds a key and a box, nothing else. It never sees a shape and never decides a collision: it answers which
-keys may touch, and the shapes decide. A circle or a capsule goes in under its `Bounds()`, and `Collide` takes any
-two shapes.
+The hash never sees a shape and never decides a collision. A circle or a capsule goes in as the box around it, its
+`Bounds()`, and `Collide` takes any two shapes.
 
-That split is the whole design. A broad phase that stored shapes would have to know every kind, and one that
-stored values beside the key would be an entity store, which the engine already has.
+That split is the whole design. A broad phase that stored shapes would have to know every kind of them. One that
+stored your data beside the key would be a second place to keep entities, and the engine already has one.
 
-A hash that drops a pair, though, is a bug the shapes cannot catch.
+But when the hash misses a pair, no shape can bring it back.
 
 ## Borders
 
-Then two crates stand side by side, one ending on a cell border and the other starting a rounding error past it, in
-the next cell. They share no cell. Do they touch?
+Then two crates stand side by side. One ends exactly on the border of a cell. The other starts a rounding error
+past it, in the next cell. They share no cell. Do they touch?
 
 [`gravitton/geometry`](https://github.com/gravitton/geometry#readme) says they do, within its
 [tolerance](../closed-boundaries/#tolerance). The hash has to agree:
@@ -141,14 +143,13 @@ left.IntersectsBox(right) // true, within the tolerance
 border.Pairs()            // [{1 2}]
 ```
 
-The hash grows every box by a margin of the tolerance before taking its cells, so a touch `geometry` admits across
-a border is never lost. It calls `IntersectsBox` as its last filter, so nothing it reports is a touch `geometry`
-denies.
+The hash makes every box larger by that tolerance before it picks the cells, so a touch across a border is never
+lost. As its last step it calls `IntersectsBox`, so it never reports a touch that `geometry` denies.
 
-**A key is a candidate exactly when `geometry` says its box touches.** Ten thousand random box queries against a
-scan of the same thousand boxes disagree on zero.
+**A key is reported exactly when `geometry` says its box touches.** Ten thousand random box queries, checked
+against a scan of the same thousand boxes, never disagree.
 
-A hash that reports too little misses a collision. One that reports too much does the narrow phase twice.
+Missing a pair loses a collision. Reporting one twice does the work twice.
 
 Then the player drags a selection box over the yard. Key 2 is in four cells, and a query covering all four could
 report it four times:
@@ -159,11 +160,12 @@ query := geom.BoxFromMin(geom.Pt(30.0, 18.0), geom.Sz(24.0, 20.0))
 yard.QueryBox(query) // [2], once
 ```
 
-The usual fix is a visited set, or a stamp on each key, written during the query. The hash writes nothing: a key is
-reported in the first cell that both its own cells and the query's share, which every cell can compute for itself.
+The usual fix is to write down, during the query, which keys were already reported. The hash writes nothing. It
+reports a key only in the first cell that the key and the query share, and every cell can work out for itself
+whether it is the first.
 
-So a query is a read. Any number can run at once, and a game can test its sight lines from several goroutines over
-one index while nothing moves.
+So a query only reads. While nothing moves, any number of goroutines can test their sight lines against one hash at
+once.
 
 ![A box spread over four cells and a query box covering the same four: the key is reported in the first of them and skipped in the other three](once-light.svg "Key 2 in four of the cells the query covers, drawn from what QueryBox returns: the part in the first cell, filled, is where it is reported, and the other three skip it.")
 {.plain}
@@ -182,11 +184,12 @@ for key := range boxes {
 pairs = crowd.AppendPairs(pairs[:0])
 ```
 
-The frame takes 47.8 µs and allocates six times. A key that stays within the cells it already occupied allocates
-nothing, and a cell left empty gives its list back to the hash for the next cell to fill.
+The whole frame takes 47.8 µs and allocates six times. A key that stays within its cells allocates nothing, and a
+cell left empty gives its list back for the next cell to use.
 
-The six are cells no key had entered before: the entities here drift apart without end. Let them bounce off the
-edges of the world instead, and after every cell has been entered once the same frame allocates nothing.
+So where do the six come from? The entities here drift apart without end, and keep entering cells nobody has been
+in. Let them bounce off the edges of the world instead, and once every cell has been entered, a frame allocates
+nothing.
 
 An enemy that dies leaves the same way it came, by its key: `crowd.Delete(7)`.
 
@@ -197,7 +200,8 @@ Every step so far was short. Not every body moves that slowly.
 Then a faster gun. The bullet of [the previous post](../collisions/) flew `⟨41.6,6.4⟩` a frame, clear of a
 wall two units thick at both ends of it, and `Sweep` found the hit between them.
 
-`Sweep` needs the pair first, and the hash tests boxes where they are. The wall is key 1, the bullet key 2:
+But `Sweep` needs the pair first, and the hash looks only at where the boxes are now. The wall is key 1, the bullet
+key 2:
 
 ```go
 wall := geom.Bx(geom.Pt(20.0, 0.0), geom.Pt(22.0, 10.0))
@@ -219,12 +223,12 @@ lane.Set(2, bullet.Bounds().Union(bullet.Translate(flight).Bounds()))
 lane.Pairs() // [{1 2}], and geom.Sweep of that pair stops it at 0.47
 ```
 
-**A body that moves farther in a frame than it is wide is stored under the box of its whole flight**, the union of
-where it is and where it will be. The index then reports every key the flight passes, a few of them for nothing,
-and the sweep decides.
+**A body that moves farther in a frame than it is wide is stored under the box of its whole flight**, from where it
+is to where it will be. The hash then reports every key the flight might touch. A few of them are for nothing, and
+the sweep decides.
 
-A slow body needs none of this. Its boxes before and after overlap, and what it reaches this frame it touched the
-frame before, within the tolerance.
+A slow body needs none of this. Its boxes before and after a step overlap, so there is no gap between them for a
+wall to slip through.
 
 ![The cells of a hash of 32 units with a wall, and the box of a bullet's whole flight reaching it, the bullet drawn where the frame starts and where it ends](flight-light.svg "The wall and the fast bullet above, drawn from what Pairs returns: the box of the whole flight pairs with the wall, and the box of the bullet where it starts does not.")
 {.plain}
@@ -245,8 +249,10 @@ for range crowd.QuerySegment(sight) {
 }
 ```
 
-Every key the query yields is a box the segment crosses, so the first one settles it. `QuerySegment` and `QueryRay`
-are iterators, walked from the start of the cast, so stopping early pays:
+Every key the query yields is a box the line crosses, so the first one settles it.
+
+`QuerySegment` and `QueryRay` are iterators. They walk the cells from the start of the line, so you can stop early,
+and that pays:
 
 | Entities | Keys | Scan, µs | Every key, µs | Stopped at the first key, µs |
 |---|---|---|---|---|
@@ -256,27 +262,28 @@ are iterators, walked from the start of the cast, so stopping early pays:
 | 1 000 | 29 | 148 | 14.6 | 2.0 |
 | 10 000 | 199 | 1 470 | 99.9 | 0.3 |
 
-The walk pays for the cells the line crosses and the keys in them, the scan for every entity. At ten entities the
-scan is as fast; from thirty the walk wins, and by more each row. Stopped at the first key, the walk costs only as
-far as the first box along the line, which in a crowded world is near the start.
+The scan pays for every entity. The walk pays for the cells along the line and what is in them. At ten entities the
+two are level, from thirty the walk wins, and by more each row.
 
-The walk visits every cell the segment touches, a corner it only grazes included. The textbook traversal,
-Amanatides and Woo, steps one cell at a time and skips the cell on the far side of a corner the line passes exactly
-through. A broad phase cannot afford that, because the box in the skipped cell might be the one hit.
+Stopping at the first key costs only the way to the first box. In a crowded world, that is near the start.
 
-What the walk does not promise is an order. A key is yielded at the first of its cells the cast passes, so a key
-reached first can be hit farther along than one reached later.
+What if the line passes exactly through a corner between cells? The textbook walk, by Amanatides and Woo, steps one
+cell at a time and skips a cell the line only grazes there. This walk visits it, because the box in the skipped
+cell might be the one that is hit.
 
-Stopping at the first key is right for "is anything in the way", which is what a line of sight asks. It is wrong
-for "what is hit first", which needs every key and a comparison of fractions.
+The walk does not promise an order, though. It reports a key at the first of its cells the line enters, and the
+line may reach the box itself only much later. So of two keys, the one reported first can be the one hit second.
+
+So stop at the first key when the question is whether anything is in the way, as a line of sight asks. When the
+question is what is hit first, take every key and compare how far along the line each one is hit.
 
 ![A stretch of the line of sight across the world, the cells it walks shaded and the boxes it crosses numbered in the order QuerySegment yields them: key 13 lies nearer the start of the line than key 12, yet is yielded after it](sight-light.svg "The line of sight above, through the stretch with the most of its 29 keys, drawn from what QuerySegment yields. The line meets key 13 before key 12; the walk yields 12 first, because it reaches 12's cell first.")
 {.plain}
 
 ## Cell size
 
-The cell has been 32 all along, and it is the hash's one parameter. The same thousand entities, and their pairs by cell
-size:
+The cells have been 32 units wide all along, and that is the one thing you choose. The same thousand entities, by
+cell size:
 
 | Cell size | `AppendPairs`, µs |
 |---|---|
@@ -287,9 +294,11 @@ size:
 | 256 | 44.5 |
 | 1 024 | 510 |
 
-A cell smaller than the entities spreads each over many cells; a cell much larger puts entities that never touch in
-the same list. The package documentation says to pick a cell about the size of a typical key, and the table agrees.
-The entities are 8 to 32 units across, and the best cells are 32 and 64, the largest entity and twice it.
+Cells that are too small spread each entity over many of them. Cells that are too large put entities that never
+touch in the same list.
+
+**Pick a cell about the size of a typical entity.** These are 8 to 32 units across, and the best cells are 32 and
+64, the size of the largest and twice that.
 
 The cell fits a world with edges. Some worlds have none.
 
@@ -310,8 +319,8 @@ around.Set(2, rock)
 around.Pairs() // [{1 2}]; a Hash of the same boxes gives none
 ```
 
-`WrappedHash` stores a box anywhere, moved by whole extents of the world, and pairs it with what lies past the edge
-across from it. Each pair comes once, however many edges it crosses.
+`WrappedHash` knows that the edges of the world meet, and pairs a box with what lies across them. A box may be
+stored anywhere, even whole worlds away. Each pair comes once, however many edges it crosses.
 
 Then the ship fires, straight out of the right edge:
 
@@ -321,33 +330,35 @@ shot := geom.Ry(geom.Pt(1600.0, 415.0), geom.Vec(1.0, 0.0))
 around.QueryRay(shot) // the ship and the rock; a Hash yields the ship alone
 ```
 
-`WrappedHash` has every query `Hash` has, and each goes across the edges too. On a world whose edges meet a ray
-would never end, so it is cast as far as one full wrap. A shot along an axis comes back to where it was fired, and
-stops there.
+Every query of `Hash` works across the edges too. In a world whose edges meet a ray would never end, so it stops
+after one full trip around. A shot along an axis comes back to where it was fired, and ends there.
 
 ![The right edge of the world and the left edge side by side, joined at a dashed seam: the ship reaches past the right edge, the rock sits just inside the left one, the two boxes overlap across the seam, and a shot fired from the seam runs through both](wrapped-light.svg "The ship, the rock and the shot above, with the world's two edges drawn side by side, drawn from what Pairs and QueryRay return.")
 {.plain}
 
 ## Limits
 
-The hash, plain and wrapped, is the only kind of index. It is right for keys of about one size, which is most of a
-2D game.
+The hash, plain and wrapped, is the only kind of index so far. It is right when everything is about one size, which
+is most of a 2D game.
 
-It is wrong for keys of very different sizes, where a bounding volume tree with fattened boxes is the usual answer.
-One huge key does no harm: a key over more than 256 cells, a level's floor, is kept in one list every query tests,
-so it does not fill the map.
+It is wrong when sizes differ a lot. The usual answer there is a tree of boxes inside boxes, a bounding volume
+tree.
 
-A tree is the planned second index, and with it an interface over both. Until a second one exists there is no
-interface, because an interface with one implementation is a guess about the second.
+One huge key does no harm, such as the floor of a level. A key that covers more than 256 cells is kept in a list of
+its own that every query tests, so it does not fill the cells.
+
+A tree is the planned second index, and an interface over both comes with it. Until then there is none, because an
+interface with one implementation is a guess about the second.
 
 The module is at v0 for the same reason, and it will stay there until it has served a real game. What a v0
 promises, and what tagging v1 too early cost the other libraries, is
 {{< post "breaking-changes-after-v1" "the last post of the series" >}}.
 
-Everything here is squares. Sight on a hex grid faces the same corner and takes the opposite choice, for the
-opposite reason, in {{< post "hex-line-of-sight" "the next post" >}}.
+Everything here is squares. On hexes, a line of sight meets the same corner between cells, and there the right
+answer is the opposite one. Why is in {{< post "hex-line-of-sight" "the next post" >}}.
 
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/06-spatial-hash/code),
 pinned to `spatial v0.2.0` and `geometry v1.27.0`, run on an Apple M3 with Go 1.27.5; each timing is the median of
 five runs.
+
