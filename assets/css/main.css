@@ -289,7 +289,8 @@ figcaption {
   text-decoration: none;
 }
 
-.site-header nav a:hover {
+.site-header nav a:hover,
+.site-header nav a[aria-current] {
   color: var(--text);
 }
 
@@ -637,6 +638,14 @@ blockquote ol {
 
   .site-header {
     margin-bottom: 40px;
+  }
+
+  .site-title {
+    font-size: 0.9rem;
+  }
+
+  .site-header nav {
+    gap: 10px;
   }
 
   .intro {

@@ -54,6 +54,10 @@
   <link rel="stylesheet" href="{{ $dark.RelPermalink }}" media="(prefers-color-scheme: dark)" data-scheme="dark">
   {{ $theme := resources.Get "js/theme.js" | minify -}}
   <script>{{ $theme.Content | safeJS }}</script>
+  {{- if .IsHome }}
+  {{- /* The page of the engine loads these by their plain names, which no fingerprint changes. */ -}}
+  {{ range slice "css/main.css" "js/theme.js" "images/favicon.svg" }}{{ with resources.Get . }}{{ .Publish }}{{ end }}{{ end }}
+  {{- end }}
 </head>
 <body>
   <header class="site-header">
@@ -62,8 +66,9 @@
       <span>{{ site.Title }}</span>
     </a>
     <nav>
+      <a href="{{ site.Home.RelPermalink }}" aria-current="true">Blog</a>
+      <a href="{{ site.Params.engine }}">Engine</a>
       <a href="{{ site.Params.github }}">GitHub</a>
-      <a href="{{ "index.xml" | relURL }}">RSS</a>
       {{ partial "theme-toggle.html" . }}
     </nav>
   </header>
@@ -76,7 +81,7 @@
   {{ end -}}
   <footer class="site-footer">
     {{ partial "libraries.html" . }}
-    <p class="license">© {{ site.Params.author }}. Text and figures <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, code MIT.</p>
+    <p class="license">© {{ site.Params.author }}. Text and figures <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, code MIT. New posts by <a href="{{ "index.xml" | relURL }}">RSS</a>.</p>
   </footer>
 </body>
 </html>
