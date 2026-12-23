@@ -1,11 +1,12 @@
 ---
 title: "Line of sight on hex grids in Go"
 date: 2026-12-15
-lastmod: 2026-12-22
+lastmod: 2026-12-23
 slug: hex-line-of-sight
 draft: false
 description: "A guard on a hex map, an intruder, and the question of whether one sees the other. Walking a line gets it wrong one time in thirty; a field of view as one sweep is twenty times faster than asking hex by hex."
 repository: hexagon
+series: libraries
 keywords: ["Go", "hexagonal grid", "hex grid", "line of sight", "field of view", "shadowcasting", "symmetric field of view", "axial coordinates", "Red Blob Games", "hexagon"]
 ---
 
@@ -61,11 +62,11 @@ It is short, it looks right, and sight is done.
 
 ## Edges
 
-But the line picks one hex per step by rounding, and sight is about the segment between the two centers. Are they
-the same question?
+But the line picks one hex per step, by rounding. Sight is about the straight segment between the two centers. Are
+they the same question?
 
-Move the wall to `(2,0)`. The line never visits it, so the walk sees the intruder. The segment between the centers
-clips that hex, so it should not:
+Move the wall to `(2,0)`. The line never visits that hex, so the walk sees the intruder. But the segment between
+the centers cuts through it, so the intruder should be hidden:
 
 ```go
 seenAlong(guard, intruder, among(hex.Pt(2, 0)))     // true
@@ -77,9 +78,9 @@ guard.HasLineOfSight(intruder, among(hex.Pt(2, 0))) // false
 Then a line runs exactly between two hexes. From `(0,0)` to `(2,2)` the segment follows the edge that `(1,0)` and
 `(0,1)` share.
 
-The guide nudges its line off such an edge, so the line has to pick a side. It picks the same side on every
-machine, since the interpolation under it [rounds every product](../fused-multiply-add/#rounding), but it still
-picks one.
+A line of hexes has to pick a side, and the guide nudges it off the edge so that it does. It picks the same side on
+every machine, since the math under it [rounds every product](../fused-multiply-add/#rounding). But it still picks
+one.
 
 Put a wall on one side of that edge, then on the other, and ask both ways:
 
@@ -93,8 +94,8 @@ seenAlong(guard, target, among(hex.Pt(0, 1)))     // false
 guard.HasLineOfSight(target, among(hex.Pt(0, 1))) // true
 ```
 
-Two walls that are mirror images of each other across the line give the walk different answers. Behind one, the
-guard sees the target; behind the other, not. The segment sees past either.
+The two walls mirror each other across the line, and the walk treats them differently. Behind one the guard sees
+the target, behind the other not. The segment sees past either.
 
 ![Three maps with one wall each: a wall the line steps past hides the target from the segment but not from the walk along the line, and of two walls beside the edge the segment runs along, the wall the line walks into hides the target from the walk but not from the segment](walk-light.svg "A wall at `(2,0)` toward `(3,1)`, then walls at `(1,0)` and `(0,1)` toward `(2,2)`, drawn from what `LineTo` and `HasLineOfSight` return.")
 {.plain}
@@ -103,7 +104,7 @@ guard sees the target; behind the other, not. The segment sees past either.
 
 A game wants sight it can reason about. Mirror the walls and what is seen should mirror too.
 
-`HasLineOfSight` keeps to a rule in integers, not to a walk:
+`HasLineOfSight` does not walk. It follows a rule, computed in integers:
 
 - a wall the segment passes through blocks it;
 - a wall it only touches at a corner does not;
@@ -117,30 +118,29 @@ guard.HasLineOfSight(target, among(hex.Pt(1, 0), hex.Pt(0, 1))) // false
 
 **The rule has no side to pick, so mirrored walls give mirrored answers.**
 
-The corner is the one the [spatial hash](../spatial-hash/#sight) of the previous post meets when it walks a segment
-through its cells, and the two take opposite choices. The hash visits a grazed cell, because a candidate it skips is
-a collision missed. Sight ignores a grazed wall, because a wall touched at one point hides nothing behind it.
+The [spatial hash](../spatial-hash/#sight) of the previous post meets the same corner when it walks a line through
+its cells, and does the opposite. It visits a cell the line only grazes, because skipping it could miss a
+collision. Sight ignores a wall the line only grazes, because a wall touched at one point hides nothing behind it.
 
 ![Three cases of a line of sight from the same hex: through a blocking hex is hidden, along an edge beside one blocking hex is seen, along an edge between two blocking hexes is hidden](sight-light.svg "The three cases of the rule, drawn from `HasLineOfSight`.")
 {.plain}
 
 ## Symmetry
 
-How often does the rule matter? On a map with walls on a fifth of the hexes there are 153 272 ordered pairs of open
-hexes. The two answers differ for 5 344 of them, one pair in 29.
+How often does the rule matter? Take a map with walls on a fifth of the hexes, and ask about every pair of open
+hexes, in both directions. That is 153 272 questions. The walk and the segment differ on 5 344 of them, one in 29.
 
-They differ both ways: in 3 420 the walk sees what the segment hides, in 1 924 the segment sees what the walk
-hides.
+In 3 420 the walk sees what the segment hides. In 1 924 it is the other way around.
 
-Seen from the other end, nothing changes:
+And if the intruder asks about the guard? Nothing changes:
 
 ```go
 guard.HasLineOfSight(intruder, among(hex.Pt(2, 0))) // false
 intruder.HasLineOfSight(guard, among(hex.Pt(2, 0))) // false
 ```
 
-That much the walk keeps too. Of the 153 272 pairs, none sees one way and not the other, by either answer. What
-the walk breaks is the mirror.
+The walk gets that much right too. By either answer, whoever sees is also seen, in all 153 272. What the walk
+breaks is the mirror.
 
 ## View
 
@@ -166,7 +166,7 @@ Each question walks a line, and a radius of 40 is 4 921 questions. `FieldOfView`
 guard.FieldOfView(40, blocked) // 1 098 hexes
 ```
 
-The two ways by radius, the one call ranged as its iterator, `FieldOfViewSeq`:
+Here are the two ways, by radius. The one call is timed in its iterator form, `FieldOfViewSeq`:
 
 | Radius | Hexes | Seen | `HasLineOfSight` per hex, µs | `FieldOfViewSeq`, µs |
 |---|---|---|---|---|
@@ -176,23 +176,23 @@ The two ways by radius, the one call ranged as its iterator, `FieldOfViewSeq`:
 | 40 | 4 921 | 1 098 | 1 130 | 49.2 |
 | 80 | 19 441 | 1 181 | 5 190 | 130 |
 
-Asking hex by hex pays for every hex in range, and each question walks a longer line the farther it reaches. The
-sweep pays mostly for what it sees, and past forty rings the walls hide nearly everything new.
+Hex by hex, you pay for every hex in range, and the farther the hex, the longer its line. The one call pays mostly
+for what the guard sees, and past forty rings the walls hide nearly everything new.
 
-At a radius of 40 it is about twenty times faster, a ratio of the two columns, and at 80 about forty.
+At a radius of 40 it is about twenty times faster, by the two columns, and at 80 about forty.
 
-It is a shadow cast. It sweeps outward ring by ring, a wedge between two axes at a time, and keeps the shadows of
-the rings before as sorted arcs. A hex whose arc lies inside a shadow is never asked about; every other hex is asked
-once.
+How? It casts shadows. It goes outward ring by ring, and a wall throws a shadow over the rings behind it. A hex
+wholly in shadow is hidden and never asked about. Every other hex is asked once whether it blocks.
 
-The arcs are pairs of integer vectors compared by their cross product, so the sweep needs no floating point.
+The borders of a shadow are integers too, compared by their cross product, so there is no floating point anywhere.
 
-Faster would be worth little if it were different. **The sweep and the hex-by-hex answer find the same 1 098
-hexes.** Its shadows keep the rule of the line: two that meet only at a point stay apart, and two beside an edge
-join only when both hexes block.
+Faster would be worth little if the answer were different. **Both ways find the same 1 098 hexes.**
 
-A fuzz target checks the sweep against the line of sight for every hex of random maps. The sweep allocates one
-buffer for its shadows per call, sized from the radius, and a test pins that it never needs a second.
+That is because the shadows keep the rule of the line. Two shadows that meet only at a point stay apart, and light
+passes between them. Two beside an edge join only when both hexes block.
+
+A fuzz target checks this for every hex of random maps. The sweep allocates one buffer for its shadows, sized from
+the radius, and a test makes sure it never needs a second.
 
 ![The ten rings nearest the center of the map: walls scattered on one hex in twelve, and the hexes the sweep sees fanning out from the center between the shadows the walls cast](sweep-light.svg "The middle of the map above, drawn from what `FieldOfView(40, blocked)` returns: within ten rings of the guard, 243 of 330 hexes are seen. The generator checks all 1 098 hexes the sweep sees out of 4 921 against `HasLineOfSight`, and stops if any disagrees.")
 {.plain}
@@ -207,9 +207,11 @@ What lies in front of it is a cone of hexes, a `Sector`, measured in sixth-turns
 guard.Sector(6, hex.QPlus, 2) // 48 hexes, two sixth-turns wide, one either side of the direction
 ```
 
-Why sixth-turns? Only a multiple of 30° either side of a direction puts both borders of the cone on lines through
-hex centers. Only then does the cone stay exact in integers and symmetric about its axis. A cone you have in degrees
-is yours to round to sixth-turns first, in your own code, where the rounding can be seen.
+Why sixth-turns and not degrees? Because the borders of the cone then lie a multiple of 30° either side of its
+direction, and only there do they run through the centers of hexes. That keeps the cone exact in integers, and the
+same on both sides.
+
+If your cone is in degrees, round it to sixth-turns first, in your own code, where the rounding can be seen.
 
 ![The cone of radius 6 two sixth-turns wide and the cone one sixth-turn wide, each with its two borders drawn as lines that pass through the centers of the hexes along them](cone-light.svg "The call above and its narrower sibling, drawn from what `Sector` returns. Both pairs of borders run through hex centers, which is what keeps the cone exact.")
 {.plain}
@@ -223,8 +225,8 @@ guard.SectorContains(6, hex.QPlus, 2, ahead)  // true
 guard.SectorContains(6, hex.QPlus, 2, behind) // false
 ```
 
-And what does it see there? The sweep of the section before, over the cone alone, so a guard facing one way does
-not pay for the hexes behind it:
+And what does it see there? It is the same sweep as before, over the cone alone, so a guard facing one way does not
+pay for the hexes behind it:
 
 ```go
 guard.FieldOfViewSector(6, hex.QPlus, 2, among(ahead)) // 31 of the 48 hexes, past a wall straight ahead
@@ -244,3 +246,6 @@ The guard sees across the map. The map itself, its two axes, the hex under the m
 Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/07-hex-line-of-sight/code),
 pinned to `hexagon v1.10.0`, run on an Apple M3 with Go 1.27.5; each timing is the median of five runs.
+
+
+
