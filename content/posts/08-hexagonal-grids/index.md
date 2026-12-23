@@ -1,11 +1,12 @@
 ---
 title: "Hexagonal grids in Go"
 date: 2026-12-22
-lastmod: 2026-12-22
+lastmod: 2026-12-23
 slug: hexagonal-grids
 draft: false
 description: "A step northeast on a hex map kept as rows is one of two steps, by the row it starts on. Two axes at sixty degrees make it one, and the rest of a hex map follows: areas, the hex under the mouse, storage, turns and chunks."
 repository: hexagon
+series: libraries
 keywords: ["Go", "hexagonal grid", "hex grid", "axial coordinates", "cube coordinates", "offset coordinates", "pixel to hex", "hex rounding", "hex chunks", "wraparound map", "Red Blob Games", "hexagon"]
 ---
 
@@ -37,7 +38,7 @@ movement is done.
 ## Axes
 
 Then the unit wants more than a step. How far is the intruder? What is within two steps? Each answer is built from
-steps, and every step asks whether its row is odd. The `if` spreads into every rule of the map.
+steps, and every step asks whether its row is odd. The `if` spreads into every rule of the game.
 
 It goes away when the map is counted another way. A hex has two axes at sixty degrees, not ninety. Count steps
 along those two, and every hex is a pair of whole numbers:
@@ -62,11 +63,13 @@ This is the axial system of Amit Patel's [Hexagonal Grids](https://www.redblobga
 Blob Games, the guide every hex library starts from.
 [`gravitton/hexagon`](https://github.com/gravitton/hexagon#readme) is built from it.
 
-A third axis exists, `s`. It is always the other two negated and summed, so it is worked out and never kept, and no
-hex can hold three numbers that disagree. The six directions are named for the coordinate a step raises or lowers,
-`QPlus` to `SMinus`, with compass names beside them for each orientation, `hex.PointyTopNorthEast` among them.
+There is a third axis, `s`. It is always the other two added up and negated, so it is worked out when needed and
+never stored. That way no hex can hold three numbers that disagree.
 
-With three axes that run the same, the questions stop being special cases:
+The six directions are named for the coordinate a step raises or lowers, from `QPlus` to `SMinus`. Each orientation
+has compass names for them too, such as `hex.PointyTopNorthEast`.
+
+On these axes, none of the questions needs a special case:
 
 ```go
 guard, intruder := hex.Pt(0, 0), hex.Pt(3, 1)
@@ -107,12 +110,12 @@ for h := range guard.SpiralSeq(8) {
 }
 ```
 
-`taken` is the game's own set of occupied hexes. The six around the guard are in it, and so is the first hex of
-the second ring, so the loop stops at the ninth hex of 217.
+`taken` is the game's own set of occupied hexes. The guard's hex is in it, the six around it, and the first hex of
+the second ring. So the loop stops at the ninth hex of 217.
 
-`SpiralSeq` is an iterator. It builds no slice, so a search that stops at the ninth hex pays for nine. Every
-traversal has both forms: `Spiral` returns a slice, allocated once at its final size, and `SpiralSeq` walks the same
-hexes in the same order and allocates nothing.
+`SpiralSeq` is an iterator, so a search that stops at the ninth hex pays for nine. Every walk comes in both forms.
+`Spiral` returns a slice, allocated once at its final size. `SpiralSeq` gives the same hexes in the same order and
+allocates nothing.
 
 Then a grenade. A blast does not walk, and steps are the wrong measure for it:
 
@@ -162,11 +165,14 @@ That is the wrong hex. Measure it: the center of (1,1) is 25 pixels from the mou
 farther than 20 from its center, the distance to a corner. The mouse is outside the hex the rounding named.
 
 Two rounded numbers pick a cell of a slanted checkerboard, not a hexagon. The two agree in the middle of a hex and
-part near its corners. Of a million points across the map, rounding each number alone names the wrong hex for
-170 793, one click in six.
+part near its corners.
 
-Rounding to a hex needs the third axis, the hidden one. So a place between centers is a type of its own, and its
-`Round` rounds all three and repairs the one that moved farthest:
+That is not rare. Of a million points across the map, rounding each number alone names the wrong hex for 170 793,
+one click in six.
+
+Rounding to a hex needs the third axis, the hidden one. So a place between centers is a type of its own. Its
+`Round` rounds all three numbers. If they no longer add up to zero, it works out the one that moved farthest from
+the other two:
 
 ```go
 hex.FracPt(q, r).Round() // (0,1), whose center is 17.5 pixels away
@@ -182,12 +188,14 @@ between them, and no click belongs to two.
 
 Then the level is saved. A level is seven hexes wide and five high, a file of rows and columns, an array.
 
-That is where this post started, and the two axes do not fit it. Hexes counted along them do not fill rows and
-columns. They fill a slanted block: the seven columns of the level run from `q` of -2 to 6, nine columns of storage
-for seven, with the corners empty.
+That is where this post started, and the two axes do not fit it. Hexes counted along them fill a slanted block, not
+a rectangle.
 
-So a map is stored in one system and reasoned about in another. The array keeps columns and rows, and every
-question crosses over to the axes and back:
+The seven columns of the level run from `q` of -2 to 6. That would take nine columns of storage for seven, with the
+corners empty.
+
+So a map is stored in one system and reasoned about in another. The array keeps columns and rows. Every question
+crosses over to the axes, and the answer crosses back:
 
 ```go
 hex.OffsetOddR.From(geom.Pt(6, 4)) // the last tile of the level is the hex (4,4)
@@ -202,8 +210,8 @@ hex.OffsetOddR.To(hex.Pt(4, 4))    // and back: (6,4)
 - **`DoubleWidth`** and **`DoubleHeight`**, rows or columns with one coordinate doubled, so every tile has the same
   six steps again. The price is that only half of the pairs name a tile.
 
-The conversions lose nothing. Each of the 7 651 hexes within fifty of the guard goes into every system and back,
-53 557 trips, and every one returns the hex it started from.
+The conversions lose nothing. Take the 7 651 hexes within fifty of the guard, and send each into every system and
+back. That is 53 557 round trips, and every one ends at the hex it started from.
 
 And the `if` on the odd row? It is still there, written once:
 
@@ -212,7 +220,7 @@ hex.OffsetOddR.Neighbor(geom.Pt(2, 2), hex.PointyTopNorthEast) // (2,1)
 hex.OffsetOddR.Neighbor(geom.Pt(2, 3), hex.PointyTopNorthEast) // (3,2)
 ```
 
-The two answers of `northEast`, for code that walks the stored array and never leaves it.
+The same two answers as `northEast`, for code that works on the stored array and never leaves it.
 
 ![The level of seven by five hexes drawn twice: numbered along the two axes its rows slant, and the block that would store them is nine columns wide, its unused corners shaded; numbered by column and row it is the array](rows-light.svg "The level in both systems. The last tile is `(4,4)` along the axes and `(6,4)` in the array; the shaded hexes are the storage the axes would need and the level never fills.")
 {.plain}
@@ -230,8 +238,9 @@ for i, h := range tower {
 }
 ```
 
-A sixth of a turn about the origin. On a hex map it is exact: the three coordinates change places and signs, with
-no angle and nothing to round. Six turns give the tower back, and a negative count turns the other way.
+That is a sixth of a turn about the origin, and on a hex map it is exact. The three coordinates only change places
+and signs, so there is no angle and nothing to round. Six turns give the tower back, and a negative count turns the
+other way.
 
 The turn goes by increasing angle, as the directions are numbered. On a screen, where Y points down, that looks
 clockwise.
@@ -246,7 +255,7 @@ for i, h := range tower {
 }
 ```
 
-An L has a twin no turn reaches, its mirror image. A reflection across an axis swaps the other two coordinates:
+An L has a twin that no turn reaches, its mirror image. A reflection keeps one coordinate and swaps the other two:
 
 ```go
 for i, h := range tower {
@@ -261,8 +270,10 @@ for i, h := range tower {
 
 Then the intruder flees, and the map grows past one screen. A large world is stored in pieces.
 
-A hexagon tiles the plane, and so does a hexagon of hexagons: the ranges of one radius, laid side by side, cover
-every hex exactly once. That makes the range the natural chunk, and the chunks a hex grid of their own:
+Hexagons cover the plane with no gaps, and so do hexagons made of hexagons. Lay ranges of one radius side by side,
+and they cover every hex exactly once.
+
+So a range is a natural chunk, and the chunks form a hex grid of their own:
 
 ```go
 fled := hex.Pt(20, 5)
@@ -272,13 +283,13 @@ fled.ChunkIndex(8) // 91, its slot in a slice of hex.RangeLen(8), the same in ev
 fled.ChunkLocal(8) // (-5,4), from the center of its chunk
 ```
 
-The 7 651 hexes within fifty of the guard fall into 43 chunks of radius 8, 25 of them whole. Each has its own pair
-of chunk and slot, and every hex is found again from its pair.
+The 7 651 hexes within fifty of the guard fall into 43 chunks of radius 8, 25 of them whole. No two hexes share
+both a chunk and a slot, and every hex is found again from its pair.
 
-All of it is integer arithmetic, with no table and no search. A world keeps a slice of 217 tiles per chunk, the
-`RangeLen(8)`, in a `map[hex.Hex][]Tile`, and reads any hex in two steps.
+All of it is integer arithmetic, with no table and no search. A world keeps its tiles in a `map[hex.Hex][]Tile`, a
+slice of 217 for each chunk, the `RangeLen(8)`. Reading any hex takes two steps: find the chunk, then the slot.
 
-The same three methods are a map that wraps around. A map of one radius is one chunk repeated over the plane:
+The same methods also give you a map that wraps around. It is one chunk, repeated over the plane:
 
 ```go
 edge := hex.Pt(8, 0)
@@ -288,8 +299,8 @@ step.ChunkLocal(8) // (-8,8), on the far side
 step.ChunkIndex(8) // 17
 ```
 
-A unit that steps off the edge is on the far side, and `ChunkIndex` reads its tile from the one slice without you
-wrapping anything. Sight and distance across the seam are yours to define; the storage is not.
+A unit that steps off the edge is on the far side, and `ChunkIndex` finds its tile in the one slice. You wrap
+nothing yourself. Sight and distance across the seam, though, are yours to define.
 
 ![A stretch of the map tiled with hexagonal chunks of radius 8, the chunk holding the fled intruder outlined with the intruder and the center of the chunk marked, and beside it one chunk as a map that wraps, with a step past its edge landing on the far side](chunks-light.svg "The fled intruder in its chunk, `(-5,4)` from the center, and a map of radius 8 that wraps: the step past `(8,0)` is read at `(-8,8)`, drawn from what `Chunk` and `ChunkLocal` return.")
 {.plain}
@@ -325,9 +336,10 @@ orientation, and it stores nothing.
 Keeping them out keeps a `hex.Hex` two integers that compare with `==` and work as a map key.
 
 Where a hex is drawn, what it holds and how to path across a map of them belong to
-[`gravitton/grid`](https://github.com/gravitton/grid#readme), which uses `hexagon` for its hexagonal layouts. Its
-layout is those two lines, for both orientations and every coordinate system: over the million points above, it and
-the conversion by hand name the same hex every time.
+[`gravitton/grid`](https://github.com/gravitton/grid#readme), which uses `hexagon` for its hexagonal layouts.
+
+Its layout is those two lines, for both orientations and every coordinate system. Over the million points above, it
+names the same hex as the conversion by hand, every time.
 
 The map the guard stands on is a grid, and it can be drawn as squares, isometric tiles or these hexes.
 {{< post "grid-layouts" "The next post" >}} shows them side by side.
@@ -336,3 +348,4 @@ Every number above comes from
 [the code of this post](https://github.com/gravitton/gravitton.github.io/tree/main/content/posts/08-hexagonal-grids/code),
 pinned to `hexagon v1.10.0`, with `grid v1.9.0` for the check of the conversion, run on an Apple M3 with Go 1.27.5;
 each timing is the median of five runs.
+
