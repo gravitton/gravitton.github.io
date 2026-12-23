@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gravitton/ecs"
 	geom "github.com/gravitton/geometry"
 	"github.com/gravitton/grid"
 	hex "github.com/gravitton/hexagon"
@@ -74,6 +75,11 @@ var figures = []figure{
 	{posts + "12-curves/clearance", clearance},
 	{posts + "12-curves/curve", handCurve},
 	{posts + "12-curves/parameter", parameter},
+	{posts + "13-ecs/fan", fan},
+	{posts + "13-ecs/tables", archetypes},
+	{posts + "13-ecs/deferred", deferred},
+	{posts + "13-ecs/batch", batched},
+	{posts + "13-ecs/chasers", chasers},
 }
 
 func moving(t theme) []*panel {
@@ -2081,6 +2087,180 @@ func rounded(corners geom.Polyline[float64], reach float64) geom.Polyline[float6
 	points = append(points, corners.Points[len(corners.Points)-1])
 
 	return geom.PolLn(points).Simplify(0)
+}
+
+func fan(t theme) []*panel {
+	const post = "13-ecs"
+	s := newShooter()
+	s.fire()
+
+	fired := s.level(t, "spawner.New(Position{4.5, 4.5}, velocity)", squareCells.medium)
+	for row := range s.movers.All() {
+		p, v := row.Get()
+		color := t.accent
+		if row.Entity() == s.goal {
+			color = t.cool
+		}
+		fired.pointer(point(*p), point(*p).AddXY(float64(2.2*v.X), float64(2.2*v.Y)), color)
+	}
+	s.actors(fired)
+	fired.note = fmt.Sprintf("%d entities, %d of them with a velocity", s.w.Len(), s.movers.Len())
+	quoted(post, fmt.Sprintf("w.Len() // %d", s.w.Len()), fmt.Sprintf("movers.Len() // %d", s.movers.Len()))
+
+	for range 4 {
+		if hit := s.tick(); hit != 0 {
+			panic(fmt.Sprintf("diagrams: %d bullets hit a wall in the first four ticks of %s", hit, post))
+		}
+	}
+	moved := s.level(t, "for row := range movers.All()", squareCells.medium)
+	s.flight(moved)
+	s.actors(moved)
+	moved.note = "four ticks on: the bullets and the goal moved by one loop"
+
+	return []*panel{fired, moved}
+}
+
+func archetypes(t theme) []*panel {
+	const post = "13-ecs"
+	s := newShooter()
+	s.fire()
+	for range 4 {
+		s.tick()
+	}
+
+	all := ecs.NewQuery1[position](s.w)
+	count := 0
+	for range all.Tables() {
+		count++
+	}
+	quoted(post, fmt.Sprintf("This world has %s", numeral(count)))
+
+	movers := sheets(t, "movers.Tables()")
+	movers.sheets(s.sheetsOf(t, entitiesIn(all.Tables()), 3), entitiesOf(entitiesIn(s.movers.Tables())))
+	movers.note = fmt.Sprintf("%d entities, in two of the %s tables", s.movers.Len(), numeral(count))
+
+	bullets := sheets(t, "bullets.Tables()")
+	bullets.sheets(s.sheetsOf(t, entitiesIn(all.Tables()), 3), entitiesOf(entitiesIn(s.bullets.Tables())))
+	bullets.note = fmt.Sprintf("%d entities, in one", s.bullets.Len())
+	quoted(post, fmt.Sprintf("bullets.Len() // %d", s.bullets.Len()))
+
+	return []*panel{movers, bullets}
+}
+
+func deferred(t theme) []*panel {
+	const post = "13-ecs"
+	s := newShooter()
+	s.fire()
+	for range 4 {
+		s.tick()
+	}
+
+	s.move()
+	before := entitiesOf(entitiesIn(s.bullets.Tables()))
+	var asked []ecs.Entity
+	var during []sheet
+	for row := range s.bullets.All() {
+		if p, _ := row.Get(); s.blocked(*p) {
+			s.w.Delete(row.Entity())
+			asked = append(asked, row.Entity())
+			during = s.sheetsOf(t, entitiesIn(s.bullets.Tables()), volley)
+		}
+	}
+	queued := sheets(t, "w.Delete(row.Entity())")
+	queued.sheets(during, asked)
+	queued.note = fmt.Sprintf("in the range: %d asked, %d rows still there", len(asked), len(before))
+
+	after := entitiesOf(entitiesIn(s.bullets.Tables()))
+	var shifted []ecs.Entity
+	for i, e := range after {
+		if before[i] != e {
+			shifted = append(shifted, e)
+		}
+	}
+	made := sheets(t, "bullets.Len()")
+	made.sheets(s.sheetsOf(t, entitiesIn(s.bullets.Tables()), volley), shifted)
+	made.note = fmt.Sprintf("after it: %d rows, %d moved into the gaps", len(after), len(shifted))
+	quoted(post, fmt.Sprintf("bullets.Len() // %d", len(after)), fmt.Sprintf("is still %d", len(before)))
+
+	gone := asked[len(asked)-1]
+	again := s.spawner.New(*s.w.Get[position](s.scout), velocity{X: 0.8})
+	if again == gone || s.w.Contains(gone) {
+		panic(fmt.Sprintf("diagrams: the stale handle %v of %s names the entity %v", gone, post, again))
+	}
+	reused := sheets(t, "spawner.New(…)")
+	reused.sheets(s.sheetsOf(t, entitiesIn(s.bullets.Tables()), volley), []ecs.Entity{again})
+	reused.note = fmt.Sprintf("%v, in the slot of %v", again, gone)
+	quoted(post, fmt.Sprintf("// %v", again), fmt.Sprintf("gone was %v", gone))
+
+	return []*panel{queued, made, reused}
+}
+
+func batched(t theme) []*panel {
+	const post = "13-ecs"
+	s, again := armed()
+	tagger := ecs.NewMapper1[explosive](s.w)
+
+	tagger.Add(again)
+	one := sheets(t, "explosive.Add(again)")
+	one.sheets(s.sheetsOf(t, entitiesIn(s.movers.Tables()), volley), []ecs.Entity{again})
+	one.note = "one row moved, to a table made for it"
+
+	tagger.SetBatch(s.bullets.Batch(), explosive{})
+	tagged := ecs.NewQuery1[position](s.w).With[explosive]()
+	all := sheets(t, "explosive.SetBatch(bullets.Batch(), Explosive{})")
+	all.sheets(s.sheetsOf(t, entitiesIn(s.movers.Tables()), volley), entitiesOf(entitiesIn(tagged.Tables())))
+	all.note = fmt.Sprintf("%d rows moved together", tagged.Len())
+	quoted(post, fmt.Sprintf("movers.Len() // %d", s.movers.Len()), numeral(tagged.Len())+" bullets")
+
+	return []*panel{one, all}
+}
+
+func chasers(t theme) []*panel {
+	const post = "13-ecs"
+	s, again := armed()
+	tagger := ecs.NewMapper1[explosive](s.w)
+	tagger.Add(again)
+	tagger.SetBatch(s.bullets.Batch(), explosive{})
+
+	chasing := entitiesOf(entitiesIn(s.bullets.Tables()))[:3]
+	for _, bullet := range chasing {
+		s.w.AddPair[chases](bullet, s.goal)
+	}
+	homing := ecs.NewQuery2[position, velocity](s.w).WithPair[chases](s.goal)
+	paired := sheets(t, "homing.Tables()")
+	paired.sheets(s.sheetsOf(t, entitiesIn(s.movers.Tables()), volley), entitiesOf(entitiesIn(homing.Tables())))
+	paired.note = fmt.Sprintf("%d bullets, in the table of their pair", homing.Len())
+	quoted(post, fmt.Sprintf("homing.Len() // %d", homing.Len()))
+
+	s.w.Delete(s.goal)
+	if homing.Len() != 0 || s.w.HasPair[chases](chasing[0], s.goal) {
+		panic(fmt.Sprintf("diagrams: a bullet of %s chases a goal that ended", post))
+	}
+	ended := sheets(t, "w.Delete(goal)")
+	ended.sheets(s.sheetsOf(t, entitiesIn(s.movers.Tables()), volley), chasing)
+	ended.note = fmt.Sprintf("the pair gone with its target: %d bullets in one table", s.bullets.Len())
+	quoted(post, fmt.Sprintf("bullets.Len() // %d", s.bullets.Len()))
+
+	return []*panel{paired, ended}
+}
+
+func armed() (*shooter, ecs.Entity) {
+	s := newShooter()
+	s.fire()
+	for range 5 {
+		s.tick()
+	}
+
+	return s, s.spawner.New(*s.w.Get[position](s.scout), velocity{X: 0.8})
+}
+
+func numeral(count int) string {
+	names := []string{"no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"}
+	if count < 0 || count >= len(names) {
+		return fmt.Sprint(count)
+	}
+
+	return names[count]
 }
 
 func quoted(post string, values ...string) {
