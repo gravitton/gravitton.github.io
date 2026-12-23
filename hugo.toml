@@ -51,7 +51,7 @@ summary = "Generic, strict test assertions with readable failures"
 
 [[params.libraries]]
 name = "engine"
-summary = "2D game engine above a replaceable driver: fixed-step scenes, sprites, sound and user interface, with replays, rewind and saves"
+summary = "2D game engine with swappable drivers, deterministic replays and rewind"
 demo = "https://gravitton.github.io/engine/"
 
 [markup.highlight]
