@@ -370,7 +370,8 @@ article > header {
 }
 
 .meta,
-.posts time {
+.posts time,
+.posts .part {
   color: var(--muted);
   font: 0.85rem/1.5 var(--sans);
   font-variant-numeric: tabular-nums;
@@ -410,7 +411,7 @@ article > header {
 
 .posts li {
   display: grid;
-  grid-template-columns: 7rem 1fr;
+  grid-template: auto 1fr / 7rem 1fr;
   column-gap: 16px;
   margin: 0;
   padding: 24px 0;
@@ -423,11 +424,22 @@ article > header {
 }
 
 .posts time {
-  grid-row: 1 / span 2;
   padding-top: 0.3rem;
 }
 
-.posts a {
+.posts .part {
+  grid-row: 2;
+  grid-column: 1;
+  margin-top: 2px;
+  text-decoration: none;
+}
+
+.posts .part:hover {
+  color: var(--accent);
+}
+
+.posts .title {
+  grid-row: 1;
   grid-column: 2;
   color: var(--text);
   font: 600 1.25rem/1.3 var(--sans);
@@ -435,11 +447,12 @@ article > header {
   text-decoration: none;
 }
 
-.posts a:hover {
+.posts .title:hover {
   color: var(--accent);
 }
 
 .posts p {
+  grid-row: 2;
   grid-column: 2;
   margin: 6px 0 0;
   color: var(--muted);
@@ -653,16 +666,27 @@ blockquote ol {
   }
 
   .posts li {
-    grid-template-columns: 1fr;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto;
   }
 
   .posts time {
-    grid-row: auto;
     padding: 0 0 4px;
   }
 
-  .posts a,
+  .posts .part {
+    grid-row: 1;
+    grid-column: 2;
+    margin: 0;
+  }
+
+  .posts .title {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
   .posts p {
-    grid-column: 1;
+    grid-row: 3;
+    grid-column: 1 / -1;
   }
 }

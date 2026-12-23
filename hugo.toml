@@ -6,9 +6,11 @@ capitalizeListTitles = false
 
 [taxonomies]
 library = "repository"
+series = "series"
 
 [permalinks.term]
 repository = "/libraries/:slug/"
+series = "/series/:slug/"
 
 [params]
 description = "Notes on building small Go libraries and a 2D game engine."
@@ -16,6 +18,16 @@ author = "Tomáš Novotný"
 github = "https://github.com/gravitton"
 engine = "https://gravitton.github.io/engine/"
 googleSiteVerification = "TSm63CcX9g8Ok2QczfAMz_VoY_-gYryyCYiX56zNA3s"
+
+[[params.series]]
+name = "libraries"
+title = "Libraries"
+summary = "The libraries under a 2D game, one decision a post: geometry, hexes, grids and what they are built and tested with"
+
+[[params.series]]
+name = "engine"
+title = "Engine"
+summary = "The engine built on the libraries, one game a post, in the order you would write them, each playable in the page"
 
 [[params.libraries]]
 name = "geometry"

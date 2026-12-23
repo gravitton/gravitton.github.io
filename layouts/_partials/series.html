@@ -1,12 +1,13 @@
-{{- $previous := .PrevInSection -}}
-{{- $next := .NextInSection -}}
-{{- if or $previous $next }}
-<nav class="series" aria-label="Series">
-  {{- with $previous }}
-  <a class="previous" href="{{ .RelPermalink }}" rel="prev"><span>Previous</span>{{ .Title }}</a>
+{{- with partial "part.html" . }}
+{{- $part := . }}
+{{- if or .previous .next }}
+<nav class="series" aria-label="{{ .title }} series">
+  {{- with .previous }}
+  <a class="previous" href="{{ .RelPermalink }}" rel="prev"><span>{{ $part.title }} {{ sub $part.number 1 }}</span>{{ .Title }}</a>
   {{- end }}
-  {{- with $next }}
-  <a class="next" href="{{ .RelPermalink }}" rel="next"><span>Next</span>{{ .Title }}</a>
+  {{- with .next }}
+  <a class="next" href="{{ .RelPermalink }}" rel="next"><span>{{ $part.title }} {{ add $part.number 1 }}</span>{{ .Title }}</a>
   {{- end }}
 </nav>
+{{- end }}
 {{- end }}

@@ -39,6 +39,14 @@ Every post carries `lastmod` in its front matter: its own date until it is chang
 day of the change, which the page shows beside the date as "updated" and the metadata carries as the modified
 time.
 
+### Series
+
+`series` in the front matter names the series a post belongs to, one of `params.series` in `hugo.toml`, and a post
+without it is in none. Its number in the series is its place by date among the posts of that series published so far,
+so it is written nowhere: a post shows it as "Engine series, part 1", the lists as "Engine 1". Each series has a page at
+`/series/<name>/`, which lists its posts from the first. The number of the folder counts the posts of the whole
+blog and is not shown.
+
 ### Figures
 
 A figure lives where its reader is and is written by the generator of that repository, never by hand.
@@ -73,8 +81,8 @@ then, so no post ever links to a page that is not there yet:
 {{</* post "<slug>" "the next post" */>}}
 ```
 
-Every post ends with a Previous and a Next link to its neighbours in the series, from the dates, among the posts
-published so far.
+Every post ends with a link to the part before it and the part after it in its series, from the dates, among the
+posts published so far.
 
 ### Images
 

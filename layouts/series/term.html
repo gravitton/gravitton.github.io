@@ -1,0 +1,10 @@
+{{ define "main" }}
+{{- $name := .Title }}
+{{- range where site.Params.series "name" $name }}
+<h1>{{ .title }} series</h1>
+<section class="intro">
+  <p>{{ .summary }}.</p>
+</section>
+{{- end }}
+{{ partial "post-list.html" .Pages.ByDate }}
+{{ end }}

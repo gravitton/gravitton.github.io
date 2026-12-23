@@ -1,0 +1,23 @@
+{{- $page := . -}}
+{{- $part := false -}}
+{{- range first 1 (.GetTerms "series") -}}
+  {{- $series := . -}}
+  {{- $name := .Title -}}
+  {{- $title := $name -}}
+  {{- range where site.Params.series "name" $name -}}
+    {{- $title = .title -}}
+  {{- else -}}
+    {{- errorf "%s: unknown series %q" $page.File.Path $name -}}
+  {{- end -}}
+  {{- $pages := .Pages.ByDate -}}
+  {{- range $i, $post := $pages -}}
+    {{- if eq $post $page -}}
+      {{- $previous := false -}}
+      {{- if gt $i 0 -}}{{- $previous = index $pages (sub $i 1) -}}{{- end -}}
+      {{- $next := false -}}
+      {{- if lt (add $i 1) (len $pages) -}}{{- $next = index $pages (add $i 1) -}}{{- end -}}
+      {{- $part = dict "series" $series "title" $title "number" (add $i 1) "previous" $previous "next" $next -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $part -}}
