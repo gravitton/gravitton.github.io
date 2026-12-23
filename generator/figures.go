@@ -69,6 +69,11 @@ var figures = []figure{
 	{posts + "11-regions/operations", operations},
 	{posts + "11-regions/adjacency", adjacency},
 	{posts + "11-regions/fog", fog},
+	{posts + "12-curves/walk", walk},
+	{posts + "12-curves/corners", roundedCorners},
+	{posts + "12-curves/clearance", clearance},
+	{posts + "12-curves/curve", handCurve},
+	{posts + "12-curves/parameter", parameter},
 }
 
 func moving(t theme) []*panel {
@@ -1946,6 +1951,136 @@ func fog(t theme) []*panel {
 	quoted(post, fmt.Sprintf("%d of the %d cells", revealed.Len(), layer.Size().Area()))
 
 	return []*panel{p}
+}
+
+func walk(t theme) []*panel {
+	const post = "12-curves"
+	w := worldOf(seriesMap)
+	route := w.route()
+
+	p := w.backdrop(t, "route.Every(0.25)", squareCells.medium)
+	p.path(route.Points, style{stroke: t.accent, width: 1.5})
+	placed := 0
+	for at := range route.Every(0.25) {
+		p.circle(p.scaled(at), 2.5, style{fill: t.accent})
+		placed++
+	}
+	w.actors(p)
+	p.note = fmt.Sprintf("%d points along a route of length %g", placed, route.Length())
+	quoted(post, fmt.Sprintf("// %d points, a quarter of a cell apart", placed), fmt.Sprintf("length %g", route.Length()))
+
+	return []*panel{p}
+}
+
+func roundedCorners(t theme) []*panel {
+	const post = "12-curves"
+	w := worldOf(seriesMap)
+	corners := w.route().Simplify(0)
+
+	simple := w.backdrop(t, "route.Simplify(0)", squareCells.small)
+	simple.path(corners.Points, style{stroke: t.accent, width: 2.5})
+	for _, corner := range corners.Points[1 : len(corners.Points)-1] {
+		simple.ring(corner, t.accent)
+	}
+	w.actors(simple)
+	simple.note = fmt.Sprintf("%d points, %d of them corners", len(corners.Points), len(corners.Points)-2)
+	quoted(post, fmt.Sprintf("// %d points, length %g", len(corners.Points), corners.Length()))
+
+	wide := rounded(corners, 0.5)
+	bent := w.backdrop(t, "rounded(corners, 0.5)", squareCells.small)
+	bent.path(corners.Points, style{stroke: t.muted, width: 1.5, dashed: true})
+	bent.path(wide.Points, style{stroke: t.accent, width: 2.5})
+	w.actors(bent)
+	bent.note = fmt.Sprintf("%d points, length %.2f", len(wide.Points), wide.Length())
+	quoted(post, fmt.Sprintf("// %d points, length %.2f", len(wide.Points), wide.Length()))
+
+	return []*panel{simple, bent}
+}
+
+func clearance(t theme) []*panel {
+	const post = "12-curves"
+	w := worldOf(seriesMap)
+	corners := w.route().Simplify(0)
+
+	turns := w.backdrop(t, "rounded(corners, reach)", squareCells.medium)
+	wide, tight := rounded(corners, 0.5), rounded(corners, 0.2)
+	wideGap, at := w.clearance(wide)
+	tightGap, _ := w.clearance(tight)
+	turns.path(wide.Points, style{stroke: t.muted, width: 1.5, dashed: true})
+	turns.path(tight.Points, style{stroke: t.accent, width: 2.5})
+	turns.ring(at, t.cool)
+	w.actors(turns)
+	turns.note = fmt.Sprintf("nearest a wall: %.2f from half an edge, %.2f from a fifth", wideGap, tightGap)
+	quoted(post, fmt.Sprintf("%.2f", wideGap), fmt.Sprintf("%.2f", tightGap), fmt.Sprintf("%.2f", tight.Length()))
+
+	return []*panel{turns}
+}
+
+func handCurve(t theme) []*panel {
+	const post = "12-curves"
+	w := worldOf(seriesMap)
+	blocked := geom.CubBez(w.start(), geom.Pt(6.67, 1.33), geom.Pt(10.67, 1.78), w.end())
+	clear := geom.CubBez(w.start(), geom.Pt(9.33, 5.78), geom.Pt(10.67, 3.11), w.end())
+	flat := clear.Polyline(0.01)
+
+	p := w.backdrop(t, "first.IntersectionSegment(edge)", squareCells.medium)
+	p.path(blocked.Polyline(0.01).Points, style{stroke: t.muted, width: 1.5, dashed: true})
+	p.path(flat.Points, style{stroke: t.accent, width: 2.5})
+	crossings := 0
+	for _, wall := range w.walls {
+		for edge := range wall.Edges() {
+			for _, crossing := range blocked.IntersectionSegment(edge) {
+				p.dot(crossing, t.cool)
+				crossings++
+			}
+		}
+	}
+	w.actors(p)
+	p.note = fmt.Sprintf("the first try crosses walls %d times; the second is %.2f long, %.2f of it on rough ground", crossings, flat.Length(), w.roughLength(flat))
+	quoted(post, fmt.Sprintf("%.2f long", flat.Length()), fmt.Sprintf("%.2f units of it", w.roughLength(flat)))
+
+	return []*panel{p}
+}
+
+func parameter(t theme) []*panel {
+	const post = "12-curves"
+	w := worldOf(seriesMap)
+	curve := geom.CubBez(w.start(), geom.Pt(9.33, 5.78), geom.Pt(10.67, 3.11), w.end())
+	flat := curve.Polyline(0.01)
+	coarse := curve.Polyline(0.5)
+
+	halves := w.backdrop(t, "curve.PointAt(0.5)", squareCells.small)
+	halves.path(flat.Points, style{stroke: t.muted, width: 1.5})
+	byParameter, byLength := curve.PointAt(0.5), flat.PointAt(0.5)
+	halves.dot(byParameter, t.accent)
+	halves.ring(byLength, t.cool)
+	w.actors(halves)
+	halves.note = fmt.Sprintf("at %.3f of the length; flat.PointAt(0.5) ringed", flat.NearestFraction(byParameter))
+	quoted(post, fmt.Sprint(byParameter), fmt.Sprintf("%.3f of the way along", flat.NearestFraction(byParameter)), fmt.Sprint(byLength))
+
+	edges := w.backdrop(t, "curve.Polyline(0.5)", squareCells.small)
+	edges.path(flat.Points, style{stroke: t.muted, width: 1.5})
+	edges.path(coarse.Points, style{stroke: t.accent, width: 2.5})
+	for _, at := range coarse.Points {
+		edges.ring(at, t.accent)
+	}
+	w.actors(edges)
+	edges.note = fmt.Sprintf("%d edges, length %.4f", len(coarse.Points)-1, coarse.Length())
+	quoted(post, fmt.Sprintf("| 0.5 | %d | %.4f |", len(coarse.Points)-1, coarse.Length()))
+
+	return []*panel{halves, edges}
+}
+
+func rounded(corners geom.Polyline[float64], reach float64) geom.Polyline[float64] {
+	points := []point{corners.Points[0]}
+	for i := 1; i < len(corners.Points)-1; i++ {
+		before := corners.Points[i].Lerp(corners.Points[i-1], reach)
+		after := corners.Points[i].Lerp(corners.Points[i+1], reach)
+		points = geom.QuadBez(before, corners.Points[i], after).AppendPolyline(points, 0.01)
+	}
+	points = append(points, corners.Points[len(corners.Points)-1])
+
+	return geom.PolLn(points).Simplify(0)
 }
 
 func quoted(post string, values ...string) {

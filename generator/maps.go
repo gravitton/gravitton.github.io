@@ -94,6 +94,10 @@ func (w world) end() point {
 	return w.grid.Cell(w.goal).Center()
 }
 
+func (w world) route() geom.Polyline[float64] {
+	return geom.PolLn(w.centers(w.grid.Path(w.scout, w.goal, walkable, stepCost)))
+}
+
 func (w world) centers(path []grid.Index) []point {
 	centers := make([]point, len(path))
 	for i, index := range path {
@@ -110,6 +114,35 @@ func (w world) cost(path []grid.Index) float64 {
 	}
 
 	return sum
+}
+
+func (w world) clearance(route geom.Polyline[float64]) (float64, point) {
+	nearest, where := -1.0, point{}
+	for at := range route.Every(0.01) {
+		for _, wall := range w.walls {
+			if distance := wall.DistanceTo(at); nearest < 0 || distance < nearest {
+				nearest, where = distance, at
+			}
+		}
+	}
+
+	return nearest, where
+}
+
+func (w world) roughLength(route geom.Polyline[float64]) float64 {
+	inside, all := 0, 0
+	for at := range route.Every(0.01) {
+		all++
+		for _, patch := range w.rough {
+			if patch.Contains(at) {
+				inside++
+
+				break
+			}
+		}
+	}
+
+	return route.Length() * float64(inside) / float64(all)
 }
 
 func (w world) backdrop(t theme, caption string, cell float64) *panel {
