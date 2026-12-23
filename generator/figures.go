@@ -61,6 +61,10 @@ var figures = []figure{
 	{posts + "09-grid-layouts/layouts", isoAndHexes},
 	{posts + "09-grid-layouts/picking", picking},
 	{posts + "09-grid-layouts/order", drawOrder},
+	{posts + "10-grid-pathfinding/searches", searches},
+	{posts + "10-grid-pathfinding/cheap-steps", cheapSteps},
+	{posts + "10-grid-pathfinding/flow", flowField},
+	{posts + "10-grid-pathfinding/reach", reachable},
 }
 
 func moving(t theme) []*panel {
@@ -1713,6 +1717,119 @@ func costOf(g *grid.Grid[tile], path []grid.Index) float64 {
 	}
 
 	return sum
+}
+
+func searches(t theme) []*panel {
+	const (
+		post = "10-grid-pathfinding"
+	)
+	cell := squareCells.medium
+	w := worldOf(seriesMap)
+	fewest := w.grid.PathBreadthFirst(w.scout, w.goal, walkable)
+	cheapest := w.grid.PathUniformCost(w.scout, w.goal, walkable, stepCost)
+
+	steps := w.backdrop(t, "g.PathBreadthFirst(scout, goal, walkable)", cell)
+	steps.path(w.centers(fewest), style{stroke: t.accent, width: 2.5})
+	w.actors(steps)
+	steps.note = fmt.Sprintf("the fewest steps: %d cells at a cost of %g", len(fewest), w.cost(fewest))
+
+	costs := w.backdrop(t, "g.PathUniformCost(scout, goal, walkable, cost)", cell)
+	costs.path(w.centers(cheapest), style{stroke: t.accent, width: 2.5})
+	w.actors(costs)
+	costs.note = fmt.Sprintf("the cheapest: %d cells at a cost of %g", len(cheapest), w.cost(cheapest))
+	quoted(post, fmt.Sprintf("%d cells at a cost of %g", len(fewest), w.cost(fewest)), fmt.Sprintf("%d cells at a cost of %g", len(cheapest), w.cost(cheapest)))
+
+	return []*panel{steps, costs}
+}
+
+func cheapSteps(t theme) []*panel {
+	const (
+		post = "10-grid-pathfinding"
+		side = 40
+	)
+	random := rand.New(rand.NewPCG(11, 12))
+	w := world{grid: grid.NewRect[tile](geom.SzU(side), grid.RectCellScale(1)), goal: geom.Pt(side-1, side-1)}
+	w.grid.Fill(tile{cost: 1})
+	for cell := range w.grid.All() {
+		if random.IntN(3) == 0 {
+			cell.Set(tile{cost: 0.1})
+		}
+	}
+	guessed := w.grid.Path(w.scout, w.goal, walkable, stepCost)
+	cheapest := w.grid.PathUniformCost(w.scout, w.goal, walkable, stepCost)
+
+	p := newPanel(t, "roads.Path(corner, far, walkable, cost)")
+	p.cell = squareCells.small
+	p.note = fmt.Sprintf("Path at a cost of %.1f; in blue, PathUniformCost at %.1f", w.cost(guessed), w.cost(cheapest))
+	for cell := range w.grid.All() {
+		fill := t.cell
+		if cell.Value().cost < 1 {
+			fill = t.edge
+		}
+		p.box(cell.Bounds(), style{fill: fill})
+	}
+	p.path(w.centers(cheapest), style{stroke: t.cool, width: 2.5})
+	p.path(w.centers(guessed), style{stroke: t.accent, width: 2.5})
+	w.actors(p)
+	quoted(post, fmt.Sprintf("%.1f", w.cost(guessed)), fmt.Sprintf("%.1f", w.cost(cheapest)))
+
+	return []*panel{p}
+}
+
+func flowField(t theme) []*panel {
+	cell := squareCells.medium
+	w := worldOf(seriesMap)
+	flow := w.grid.Field(w.goal, walkable, stepCost)
+
+	steer := w.backdrop(t, "flow.Next(unit)", cell)
+	for index := range flow.All() {
+		next, ok := flow.Next(index)
+		if !ok {
+			continue
+		}
+		at := w.grid.Cell(index).Center()
+		along := w.grid.Cell(next).Center().Subtract(at)
+		steer.pointer(at.Add(along.Multiply(-0.3)), at.Add(along.Multiply(0.35)), t.accent)
+	}
+	w.actors(steer)
+	steer.note = "in every cell, one step toward the goal"
+
+	return []*panel{steer}
+}
+
+func reachable(t theme) []*panel {
+	const (
+		post   = "10-grid-pathfinding"
+		budget = 6
+	)
+	cell := squareCells.medium
+	w := worldOf(seriesMap)
+	reach := w.grid.Reachable(w.scout, budget, walkable, stepCost)
+	bySteps := w.grid.Reachable(w.scout, budget, walkable, nil)
+
+	turn := w.backdrop(t, fmt.Sprintf("g.Reachable(scout, %d, walkable, cost)", budget), cell)
+	for index := range bySteps.All() {
+		fill := t.accentSoft
+		if !reach.Contains(index) {
+			fill = t.shade
+		}
+		turn.box(w.grid.Cell(index).Bounds(), style{fill: fill, stroke: t.edge, width: 1})
+	}
+	for _, patch := range w.rough {
+		turn.box(patch, style{stroke: t.leaf, width: 1.5})
+	}
+	for index := range reach.All() {
+		if index == w.scout {
+			continue
+		}
+		paid, _ := reach.CostTo(index)
+		turn.canvas.text(turn.scaled(w.grid.Cell(index).Center()), font{size: 11}, span{fmt.Sprint(paid), t.ink})
+	}
+	w.actors(turn)
+	turn.note = fmt.Sprintf("%d cells within the budget; shaded, the rest of the %d by steps alone", reach.Len(), bySteps.Len())
+	quoted(post, fmt.Sprintf("%d cells for a cost of %d or less", reach.Len(), budget), fmt.Sprintf("%d cells, by steps alone", bySteps.Len()))
+
+	return []*panel{turn}
 }
 
 func quoted(post string, values ...string) {

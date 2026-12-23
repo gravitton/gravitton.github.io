@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+
 	geom "github.com/gravitton/geometry"
 	"github.com/gravitton/grid"
 )
@@ -47,6 +49,89 @@ func painted(g *grid.Grid[tile]) (scout, goal grid.Index) {
 	}
 
 	return scout, goal
+}
+
+type world struct {
+	grid  *grid.Grid[tile]
+	walls []geom.Box[float64]
+	rough []geom.Box[float64]
+	scout grid.Index
+	goal  grid.Index
+}
+
+func worldOf(rows []string) world {
+	w := world{grid: grid.NewRect[tile](geom.Sz(len(rows[0]), len(rows)), grid.RectCellScale(1))}
+	w.grid.Fill(tile{cost: 1})
+	for y, row := range rows {
+		for x, r := range row {
+			cell := w.grid.Cell(geom.Pt(x, y))
+			switch r {
+			case '#':
+				cell.Set(tile{wall: true})
+				w.walls = append(w.walls, cell.Bounds())
+			case '~':
+				cell.Set(tile{cost: 5})
+				w.rough = append(w.rough, cell.Bounds())
+			case 'S':
+				w.scout = cell.Index()
+			case 'G':
+				w.goal = cell.Index()
+			case '.':
+			default:
+				panic(fmt.Sprintf("diagrams: unknown tile %q on the series map", r))
+			}
+		}
+	}
+
+	return w
+}
+
+func (w world) start() point {
+	return w.grid.Cell(w.scout).Center()
+}
+
+func (w world) end() point {
+	return w.grid.Cell(w.goal).Center()
+}
+
+func (w world) centers(path []grid.Index) []point {
+	centers := make([]point, len(path))
+	for i, index := range path {
+		centers[i] = w.grid.Cell(index).Center()
+	}
+
+	return centers
+}
+
+func (w world) cost(path []grid.Index) float64 {
+	sum := 0.0
+	for i := 1; i < len(path); i++ {
+		sum += stepCost(w.grid.Cell(path[i-1]), w.grid.Cell(path[i]))
+	}
+
+	return sum
+}
+
+func (w world) backdrop(t theme, caption string, cell float64) *panel {
+	p := newPanel(t, caption)
+	p.cell = cell
+	for cell := range w.grid.All() {
+		fill := t.cell
+		switch {
+		case cell.Value().wall:
+			fill = t.wall
+		case cell.Value().cost > 1:
+			fill = t.leafSoft
+		}
+		p.area(cell.Bounds().Polygon().Points, style{fill: fill, stroke: t.edge, width: 1})
+	}
+
+	return p
+}
+
+func (w world) actors(p *panel) {
+	p.body(w.start(), bodySize, p.theme.accent)
+	p.body(w.end(), bodySize, p.theme.cool)
 }
 
 func walkable(cell grid.Cell[tile]) bool {
