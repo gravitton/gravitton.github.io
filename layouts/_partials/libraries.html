@@ -1,6 +1,6 @@
-<h2>Libraries</h2>
+<h2>Libraries and engine</h2>
 <ul class="libraries">
   {{ range site.Params.libraries -}}
-  <li><a href="{{ site.Params.github }}/{{ .name }}">{{ .name }}</a> <span>{{ .summary }}</span></li>
+  <li><a href="{{ site.Params.github }}/{{ .name }}">{{ .name }}</a> <span>{{ .summary }}{{ with .demo }}. <a href="{{ . }}">Play the examples</a>{{ end }}</span></li>
   {{ end -}}
 </ul>

@@ -567,13 +567,13 @@ blockquote ol {
   padding: 5px 0;
 }
 
-.libraries a {
+.libraries li > a {
   font-family: var(--mono);
   font-size: 0.88em;
   text-decoration: none;
 }
 
-.libraries a:hover {
+.libraries li > a:hover {
   text-decoration: underline;
 }
 
