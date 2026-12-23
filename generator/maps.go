@@ -56,3 +56,7 @@ func walkable(cell grid.Cell[tile]) bool {
 func stepCost(_, next grid.Cell[tile]) float64 {
 	return next.Value().cost
 }
+
+func opaque(cell grid.Cell[tile]) bool {
+	return cell.Value().wall
+}

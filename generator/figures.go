@@ -57,6 +57,10 @@ var figures = []figure{
 	{posts + "08-hexagonal-grids/rows", rows},
 	{posts + "08-hexagonal-grids/turned", turned},
 	{posts + "08-hexagonal-grids/chunks", chunks},
+	{posts + "09-grid-layouts/square", square},
+	{posts + "09-grid-layouts/layouts", isoAndHexes},
+	{posts + "09-grid-layouts/picking", picking},
+	{posts + "09-grid-layouts/order", drawOrder},
 }
 
 func moving(t theme) []*panel {
@@ -1558,6 +1562,157 @@ func chunks(t theme) []*panel {
 	quoted(post, edge.String(), landed.String())
 
 	return []*panel{holding, wrap}
+}
+
+func square(t theme) []*panel {
+	const post = "09-grid-layouts"
+	g := grid.NewRect[tile](mapSize(), grid.RectCellScale(squareCells.small))
+	p := newPanel(t, "squares.FieldOfView(scout, 6, opaque)")
+	p.cell = 1
+	visible, path := explored(p, g, 6)
+	p.note = fmt.Sprintf("sees %d, a path of %d cells at a cost of %g", visible.Len(), len(path), costOf(g, path))
+	quoted(post, fmt.Sprintf("// %d cells", visible.Len()), fmt.Sprintf("// %d cells, at a cost of %g", len(path), costOf(g, path)))
+
+	return []*panel{p}
+}
+
+func isoAndHexes(t theme) []*panel {
+	const post = "09-grid-layouts"
+	layouts := []struct {
+		name string
+		grid *grid.Grid[tile]
+	}{
+		{"iso", grid.NewIsometric[tile](mapSize(), grid.IsometricPixelCellScale(squareCells.medium))},
+		{"hexes", grid.NewHexPointyTop[tile](mapSize(), grid.HexPointyTopCellScale(hexCells.medium))},
+	}
+
+	panels := make([]*panel, 0, len(layouts))
+	for _, l := range layouts {
+		p := newPanel(t, l.name+".FieldOfView(scout, 6, opaque)")
+		p.cell = 1
+		visible, path := explored(p, l.grid, 6)
+		p.note = fmt.Sprintf("sees %d, a path of %d cells at a cost of %g", visible.Len(), len(path), costOf(l.grid, path))
+		quoted(post, fmt.Sprintf("// %d cells", visible.Len()), fmt.Sprintf("// %d cells, at a cost of %g", len(path), costOf(l.grid, path)))
+		panels = append(panels, p)
+	}
+
+	return panels
+}
+
+func picking(t theme) []*panel {
+	const post = "09-grid-layouts"
+	mouse := geom.Pt(120.0, 60.0)
+	iso := grid.NewIsometric[tile](mapSize(), grid.IsometricPixelCellScale(squareCells.medium))
+	hexes := grid.NewHexPointyTop[tile](mapSize(), grid.HexPointyTopCellScale(hexCells.medium))
+
+	diamonds := sampled(t, "iso.IndexAt(point)", iso)
+	under := iso.CellAt(mouse)
+	diamonds.area(under.Polygon().Polygon().Points, style{stroke: t.ink, width: 2})
+	diamonds.circle(mouse, 4, style{fill: t.cell, stroke: t.ink, width: 1.5})
+	diamonds.note = fmt.Sprintf("the mouse over %v; the corners of the box pick no cell", under.Index())
+	quoted(post, fmt.Sprintf("// %v", under.Index()))
+
+	pointy := sampled(t, "hexes.IndexAt(point)", hexes)
+	pointy.note = "every point in the hexagon of the cell it picks"
+
+	return []*panel{diamonds, pointy}
+}
+
+func drawOrder(t theme) []*panel {
+	const post = "09-grid-layouts"
+	squares := grid.NewRect[tile](mapSize(), grid.RectCellScale(squareCells.small))
+	iso := grid.NewIsometric[tile](mapSize(), grid.IsometricPixelCellScale(squareCells.medium))
+
+	var panels []*panel
+	for _, g := range []*grid.Grid[tile]{squares, iso} {
+		bounds := g.Bounds()
+		viewport := geom.BoxFromMin(bounds.Min, geom.Sz(bounds.Width()/2, bounds.Height()/2))
+		p := newPanel(t, "g.DrawOrder(viewport)")
+		p.cell = 1
+		for cell := range g.All() {
+			p.area(cell.Polygon().Polygon().Points, style{fill: t.cell, stroke: t.edge, width: 1})
+		}
+		drawn := 0
+		for cell := range g.DrawOrder(viewport) {
+			p.area(cell.Polygon().Polygon().Points, style{fill: t.accentSoft, stroke: t.edge, width: 1})
+			if drawn < 4 {
+				p.canvas.text(cell.Center(), font{size: 10}, span{strconv.Itoa(drawn), t.ink})
+			}
+			drawn++
+		}
+		p.box(viewport, style{stroke: t.accent, width: 1.5, dashed: true})
+		p.note = fmt.Sprintf("%d of %d cells in view of the dashed box", drawn, g.Size().Area())
+		quoted(post, fmt.Sprintf("%d of %d", drawn, g.Size().Area()))
+		panels = append(panels, p)
+	}
+	panels[0].note = "row by row, " + panels[0].note
+	panels[1].note = "by depth, " + panels[1].note
+
+	return panels
+}
+
+func explored(p *panel, g *grid.Grid[tile], radius int) (grid.Region, []grid.Index) {
+	t := p.theme
+	scout, goal := painted(g)
+	visible := g.FieldOfView(scout, radius, opaque)
+	path := g.Path(scout, goal, walkable, stepCost)
+	for cell := range g.All() {
+		fill := t.cell
+		switch {
+		case cell.Value().wall:
+			fill = t.wall
+		case cell.Value().cost > 1:
+			fill = t.leafSoft
+		case visible.Contains(cell.Index()):
+			fill = t.accentSoft
+		case g.Distance(scout, cell.Index()) <= radius:
+			fill = t.shade
+		}
+		p.area(cell.Polygon().Polygon().Points, style{fill: fill, stroke: t.edge, width: 1})
+	}
+	centers := make([]point, len(path))
+	for i, index := range path {
+		centers[i] = g.Cell(index).Center()
+	}
+	p.path(centers, style{stroke: t.accent, width: 2.5})
+	size := g.Cell(scout).Size()
+	p.body(g.Cell(scout).Center(), min(size.Width, size.Height)*bodySize, t.accent)
+	p.body(g.Cell(goal).Center(), min(size.Width, size.Height)*bodySize, t.cool)
+
+	return visible, path
+}
+
+func sampled(t theme, caption string, g *grid.Grid[tile]) *panel {
+	const spacing = 6.0
+	colors := []string{t.accent, t.cool, t.leaf, t.muted}
+	p := newPanel(t, caption)
+	p.cell = 1
+	bounds := g.Bounds()
+	for cell := range g.All() {
+		p.area(cell.Polygon().Polygon().Points, style{fill: t.cell, stroke: t.edge, width: 1})
+	}
+	for y := bounds.Min.Y + spacing/2; y < bounds.Max.Y; y += spacing {
+		for x := bounds.Min.X + spacing/2; x < bounds.Max.X; x += spacing {
+			at := geom.Pt(x, y)
+			index := g.IndexAt(at)
+			if !g.Contains(index) {
+				continue
+			}
+			p.circle(at, 1.2, style{fill: colors[geom.FloorMod(index.X, 2)+2*geom.FloorMod(index.Y, 2)]})
+		}
+	}
+	p.box(bounds, style{stroke: t.muted, width: 1, dashed: true})
+
+	return p
+}
+
+func costOf(g *grid.Grid[tile], path []grid.Index) float64 {
+	sum := 0.0
+	for i := 1; i < len(path); i++ {
+		sum += stepCost(g.Cell(path[i-1]), g.Cell(path[i]))
+	}
+
+	return sum
 }
 
 func quoted(post string, values ...string) {
