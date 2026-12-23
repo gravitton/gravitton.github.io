@@ -6,6 +6,7 @@ slug: collisions
 draft: false
 description: "A bullet flying forty units a frame is clear of a two-unit wall at both ends of the frame. Intersects says it never touched the wall; Sweep says where it did."
 repository: geometry
+series: libraries
 keywords: ["Go", "2D collision detection", "continuous collision", "swept collision", "tunneling", "raycast", "contact normal", "penetration depth", "Minkowski difference", "geometry"]
 ---
 
