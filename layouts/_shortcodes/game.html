@@ -1,0 +1,13 @@
+{{- $title := .Get "title" -}}
+{{- $url := printf "%s%s/" site.Params.engine (.Get "example") -}}
+{{- $poster := .Page.Resources.Get (.Get "poster") -}}
+{{- if not $poster -}}{{- errorf "%s: no poster %q" .Position (.Get "poster") -}}{{- end -}}
+<figure class="game">
+  <a class="screen" href="{{ $url }}" data-title="{{ $title }}">
+    <img src="{{ $poster.RelPermalink }}" alt="" width="{{ $poster.Width }}" height="{{ $poster.Height }}">
+    <span class="start"><span>Play {{ $title }}</span></span>
+  </a>
+  {{- with .Get "caption" }}
+  <figcaption>{{ . | $.Page.RenderString }}</figcaption>
+  {{- end }}
+</figure>

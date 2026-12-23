@@ -47,6 +47,17 @@ so it is written nowhere: a post shows it as "Engine series, part 1", the lists 
 `/series/<name>/`, which lists its posts from the first. The number of the folder counts the posts of the whole
 blog and is not shown.
 
+### Games
+
+A post about a game opens with it, playable in the page:
+
+```markdown
+{{</* game example="tutorial/08-snake" title="Snake" poster="play.png" caption="Optional, Markdown allowed" */>}}
+```
+
+`example` is the path of the example on the site of the engine and `poster` a picture beside the post. The game is
+loaded when the poster is clicked, never before; without JavaScript the poster links to its page.
+
 ### Figures
 
 A figure lives where its reader is and is written by the generator of that repository, never by hand.

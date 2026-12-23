@@ -79,6 +79,10 @@
   {{ $zoom := resources.Get "js/zoom.js" | minify | fingerprint -}}
   <script src="{{ $zoom.RelPermalink }}" defer></script>
   {{ end -}}
+  {{ if .HasShortcode "game" -}}
+  {{ $game := resources.Get "js/game.js" | minify | fingerprint -}}
+  <script src="{{ $game.RelPermalink }}" defer></script>
+  {{ end -}}
   <footer class="site-footer">
     {{ partial "libraries.html" . }}
     <p class="license">© {{ site.Params.author }}. Text and figures <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, code MIT. New posts by <a href="{{ "index.xml" | relURL }}">RSS</a>.</p>

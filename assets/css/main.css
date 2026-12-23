@@ -233,6 +233,45 @@ dialog.zoom img {
   max-width: none;
 }
 
+.game .screen {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #000;
+  box-shadow: var(--shadow);
+}
+
+.game .screen img,
+.game .screen iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.game .start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.game .start span {
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: #ffa04d;
+  color: #1c1713;
+  font: 600 1.05rem/1.4 var(--sans);
+}
+
+.game .screen:hover .start span {
+  background: #ffb673;
+}
+
 figcaption {
   margin-top: 12px;
   color: var(--muted);
